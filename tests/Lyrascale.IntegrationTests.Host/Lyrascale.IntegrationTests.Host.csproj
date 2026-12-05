@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 由整合測試啟動。刻意不加 app.manifest：要和使用者用預設設定建出來的執行檔一樣 -->
+  <!-- 使用者安裝套件時會自動匯入，專案參考不會 -->
+  <Import Project="../../src/Lyrascale/buildTransitive/Lyrascale.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Signals.cs 用 LibraryImport，產生的程式碼需要 unsafe -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Lyrascale/Lyrascale.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+# 換行行為釘在存放庫裡，不依賴各機器的 core.autocrlf。
+# 與 .editorconfig 的 end_of_line = crlf 一致：存放庫中存 LF，簽出成 CRLF。
+* text=auto eol=crlf
+*.sh text eol=lf
+# Go 與 C 維持 LF：gofmt 的輸出就是 LF
+*.go text eol=lf
+*.h text eol=lf
+*.c text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf

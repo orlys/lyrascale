@@ -1,0 +1,8 @@
+<Project>
+  <!-- .NET enables CET shadow stacks for executables by default. The Go runtime switches -->
+  <!-- stacks on its own and does not support them (golang/go#66840): the process crashes -->
+  <!-- occasionally. Set CetCompat to true to keep CET. -->
+  <PropertyGroup>
+    <CetCompat Condition="'$(CetCompat)' == ''">false</CetCompat>
+  </PropertyGroup>
+</Project>

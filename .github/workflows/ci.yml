@@ -1,0 +1,257 @@
+# 只在推送到 main、推送 v* 標記或手動觸發時執行，以控制私有存放庫的 Actions 分鐘數；
+# 其他分支推送到自架的 GitLab 測試（.gitlab-ci.yml）。
+# 打包結果上傳為成品；只有 v* 標記會發佈到 nuget.org（publish），發佈後下架舊版本（unlist）。
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      unlist:
+        description: 只下架比 nuget.org 上最新版本舊的版本，不建置
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "1"
+  DOTNET_NOLOGO: "true"
+
+jobs:
+  linux-x64:
+    # 手動只下架時不建置；pack 與 publish 跟著略過
+    if: ${{ !inputs.unlist }}
+    runs-on: ubuntu-latest
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: src/Lyrascale.Native/go.mod
+          cache-dependency-path: src/Lyrascale.Native/go.sum
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: Go 格式與 vet
+        working-directory: src/Lyrascale.Native
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go vet -tags testcontrol ./...
+      - name: Go 測試
+        working-directory: src/Lyrascale.Native
+        run: go test ./...
+      - name: C# 格式
+        run: dotnet format Lyrascale.slnx --verify-no-changes
+      - name: 測試
+        run: dotnet test Lyrascale.slnx -c Release
+      - name: 編譯產品版原生檔
+        run: sh src/Lyrascale.Native/build-linux.sh linux-x64
+      # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-linux-x64
+          path: artifacts/native/linux-x64/liblyrascale_native.so
+          retention-days: 7
+
+  platforms:
+    if: ${{ !inputs.unlist }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+            file: lyrascale_native.dll
+          - rid: linux-arm64
+            os: ubuntu-24.04-arm
+            file: liblyrascale_native.so
+          - rid: osx-arm64
+            os: macos-latest
+            file: liblyrascale_native.dylib
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: src/Lyrascale.Native/go.mod
+          cache-dependency-path: src/Lyrascale.Native/go.sum
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: C 編譯器
+        run: gcc --version || cc --version
+      - name: 測試
+        run: dotnet test Lyrascale.slnx -c Release
+      - name: 編譯產品版原生檔（Linux）
+        if: runner.os == 'Linux'
+        run: sh src/Lyrascale.Native/build-linux.sh ${{ matrix.rid }}
+      - name: 編譯產品版原生檔
+        if: runner.os != 'Linux'
+        working-directory: src/Lyrascale.Native
+        run: go build -buildmode=c-shared -trimpath -ldflags "-s -w" -o "../../artifacts/native/${{ matrix.rid }}/${{ matrix.file }}" .
+      # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ matrix.rid }}
+          path: artifacts/native/${{ matrix.rid }}/${{ matrix.file }}
+          retention-days: 7
+
+  pack:
+    needs: [linux-x64, platforms]
+    runs-on: ubuntu-latest
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: src/Lyrascale.Native/go.mod
+          cache-dependency-path: src/Lyrascale.Native/go.sum
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: native-*
+          path: artifacts/native
+      - name: 整理原生檔目錄
+        run: |
+          for directory in artifacts/native/native-*; do
+            mv "$directory" "artifacts/native/${directory#artifacts/native/native-}"
+          done
+          find artifacts/native -type f
+      - name: 收集 Go 相依套件授權
+        working-directory: src/Lyrascale.Native
+        run: |
+          go install github.com/google/go-licenses/v2@v2.0.1
+          # 各平台連結的模組不同（Windows 多了 wintun 等），每個平台各收一次再合併
+          # 自己的模組不收：LICENSE.md 在模組目錄外，套件已用 PackageLicenseExpression 標示
+          for target in linux/amd64 linux/arm64 windows/amd64 darwin/arm64; do
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=1 "$(go env GOPATH)/bin/go-licenses" save . \
+              --save_path "../../artifacts/licenses-by-target/${target/\//-}" --ignore github.com/orlys/lyrascale/native
+          done
+          # go-licenses 存出的檔案是唯讀的
+          chmod -R u+w ../../artifacts/licenses-by-target
+          mkdir -p ../../artifacts/licenses
+          for dir in ../../artifacts/licenses-by-target/*/; do
+            cp -r "$dir". ../../artifacts/licenses/
+          done
+      - name: 打包
+        run: >-
+          dotnet pack src/Lyrascale/Lyrascale.csproj -c Release -o artifacts/packages
+          -p:RequireNativeAssets=true -p:ContinuousIntegrationBuild=true
+      # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: package
+          path: artifacts/packages/*.nupkg
+          retention-days: 7
+
+  # Trusted Publishing：NuGet/login 以 GitHub 的 OIDC 權杖換一小時效期的金鑰，存放庫裡不存金鑰。
+  # nuget.org 的政策：owner orlys、repository lyrascale、workflow file ci.yml。發佈無法撤回。
+  publish:
+    # 手動觸發時選了標記也不發佈
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: package
+          path: artifacts/packages
+      - name: 標記要與套件版本相同
+        run: |
+          if [ ! -f "artifacts/packages/Lyrascale.${GITHUB_REF_NAME#v}.nupkg" ]; then
+            echo "::error::$GITHUB_REF_NAME 與套件版本不符：$(ls artifacts/packages)"
+            exit 1
+          fi
+      # 金鑰效期一小時，所以放在推送前一步才取得
+      - name: NuGet login
+        id: login
+        # v1.2.0
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: orlys
+      - name: NuGet push
+        run: >-
+          dotnet nuget push "artifacts/packages/Lyrascale.${GITHUB_REF_NAME#v}.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+
+  # 只留最新的版本：比它舊的全部下架；nuget.org 的 delete 就是 unlist。
+  # 發佈後以標記的版本為準（registration 可能還沒收錄剛發佈的版本）；
+  # 手動觸發並勾選 unlist 時以 nuget.org 上最新的版本為準，補做漏掉的下架。
+  # 用的是同一個 Trusted Publishing 政策，政策要開啟 unlist 權限
+  unlist:
+    needs: publish
+    # publish 被略過時（手動觸發）也要能執行，所以用 !cancelled()
+    if: >-
+      !cancelled() && (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.unlist))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: NuGet login
+        id: login
+        # v1.2.0
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: orlys
+      - name: 下架舊版本
+        # 明寫 bash 才有 pipefail，jq 失敗時這一步才會失敗
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          status=$(curl -sS --compressed -o registration.json -w '%{http_code}' \
+            https://api.nuget.org/v3/registration5-gz-semver2/lyrascale/index.json)
+          # 第一次發佈時套件還沒有 registration
+          if [ "$status" = 404 ]; then exit 0; fi
+          if [ "$status" != 200 ]; then echo "::error::registration 回應 $status"; exit 1; fi
+          # 逐碼比數字；沒有第四碼的 1.104.7 比 1.104.7.1 舊
+          parts='def parts: split(".") | map(tonumber);'
+          # ponytail: 只讀內嵌的分頁；超過 128 個版本後 nuget.org 不再內嵌，jq 會失敗，屆時改成逐頁讀取
+          listed='.items[].items[].catalogEntry | select(.listed != false)'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(jq -r "$parts [$listed | .version] | max_by(parts) // empty" registration.json)
+          fi
+          if [ -z "$version" ]; then exit 0; fi
+          echo "保留 $version，下架比它舊的版本"
+          jq -r --arg version "$version" \
+            "$parts $listed | select((.version | parts) < (\$version | parts)) | .version" registration.json |
+            while read -r old; do
+              echo "下架 $old"
+              dotnet nuget delete Lyrascale "$old" --api-key "$NUGET_API_KEY" \
+                --source https://api.nuget.org/v3/index.json --non-interactive
+            done

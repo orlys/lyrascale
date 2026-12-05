@@ -1,0 +1,17 @@
+<Project Sdk="Orikago.Sdk/0.2.1-preview">
+  <PropertyGroup>
+    <!-- 原生檔名是 ABI 的一部分：C# 的 LibraryImport 與套件的 runtimes/ 都用 lyrascale_native -->
+    <AssemblyName>lyrascale_native</AssemblyName>
+    <GoBuildMode>c-shared</GoBuildMode>
+    <GoEnvironment>CGO_ENABLED=1</GoEnvironment>
+    <!-- build 產生測試版；publish -r <rid> 產生產品版 -->
+    <DefineConstants Condition="'$(RuntimeIdentifier)' == ''">testcontrol</DefineConstants>
+    <!-- 每次建置多花約 4 秒，本機不跑 -->
+    <RunGoFmt>$(CI)</RunGoFmt>
+    <RunGoVet>$(CI)</RunGoVet>
+  </PropertyGroup>
+  <ItemGroup>
+    <GoVetTagSet Include="product" />
+    <GoVetTagSet Include="test" Tags="testcontrol" />
+  </ItemGroup>
+</Project>

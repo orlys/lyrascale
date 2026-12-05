@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lyrascale.Native/Lyrascale.Native.goproj" Type="C#" />
+    <Project Path="src/Lyrascale/Lyrascale.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lyrascale.IntegrationTests.Host/Lyrascale.IntegrationTests.Host.csproj" />
+    <Project Path="tests/Lyrascale.IntegrationTests/Lyrascale.IntegrationTests.csproj" />
+    <Project Path="tests/Lyrascale.UnitTests/Lyrascale.UnitTests.csproj" />
+  </Folder>
+</Solution>
