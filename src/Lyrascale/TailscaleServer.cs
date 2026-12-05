@@ -261,7 +261,13 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
     /// The caller manages the handler's lifetime; after the node is disposed, the handler fails to open new
     /// connections. The handler does not use proxies configured by the system or by environment variables; to go
     /// through a proxy on the tailnet, set <see cref="SocketsHttpHandler.Proxy"/> and set
-    /// <see cref="SocketsHttpHandler.UseProxy"/> to <see langword="true"/>
+    /// <see cref="SocketsHttpHandler.UseProxy"/> to <see langword="true"/>.
+    /// Requests are not limited to the tailnet. A name that MagicDNS does not know is resolved with the host's DNS
+    /// settings, and a connection to an address that is not a tailnet peer leaves directly through the host's
+    /// network, not through the tailnet; because the handler ignores system and environment proxies, such a request
+    /// also skips any proxy the local network requires. A name that does not resolve fails with an
+    /// <see cref="HttpRequestException"/> whose inner exception is a <see cref="TailscaleException"/>. Use a regular
+    /// <see cref="HttpClient"/> for ordinary websites
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
     public SocketsHttpHandler CreateHttpHandler()

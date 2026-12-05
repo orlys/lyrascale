@@ -86,6 +86,13 @@ instead, as long as the server outlives the client.
 - **HttpClient proxy.** Handlers from `CreateHttpHandler` ignore system and environment
   proxies. To go through a proxy on the tailnet, set the handler's `Proxy` and set `UseProxy`
   to `true`.
+- **Destinations outside the tailnet.** Handlers from `CreateHttpHandler` do not limit requests
+  to the tailnet. A name that MagicDNS does not know is resolved with the host's DNS settings,
+  and a connection to an address that is not a tailnet peer leaves directly through the host's
+  network, not through the tailnet. Because the handler ignores system and environment proxies,
+  such a request also skips any proxy the local network requires. A name that does not resolve
+  fails with `HttpRequestException`, whose inner exception is a `TailscaleException`. Use a
+  regular `HttpClient` for ordinary websites.
 - **Signals on Linux.** Microsoft does not support hosting the Go runtime in a .NET process
   (<https://learn.microsoft.com/dotnet/standard/native-interop/abi-support#golang>). The Go
   runtime interferes with the signals .NET uses for garbage collection and hardware
