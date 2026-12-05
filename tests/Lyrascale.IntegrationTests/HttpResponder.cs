@@ -3,10 +3,10 @@ namespace Lyrascale.IntegrationTests;
 using System.Globalization;
 using System.Text;
 
-/// <summary>在 tailnet 上回應一個 HTTP 請求</summary>
+/// <summary>Responds to one HTTP request on the tailnet</summary>
 internal static class HttpResponder
 {
-    /// <summary>回應固定內容，並回傳收到的 request line 與標頭</summary>
+    /// <summary>Responds with fixed content and returns the received request line and headers</summary>
     public static async Task<string> RespondOnceAsync(
         TailscaleListener listener,
         string body,
@@ -16,7 +16,9 @@ internal static class HttpResponder
         return await RespondAsync(connection, body, cancellationToken);
     }
 
-    /// <summary>在指定的資料流上回應固定內容，並回傳收到的 request line 與標頭</summary>
+    /// <summary>
+    /// Responds with fixed content on the specified stream and returns the received request line and headers
+    /// </summary>
     public static async Task<string> RespondAsync(
         Stream connection,
         string body,
@@ -29,7 +31,7 @@ internal static class HttpResponder
             var read = await connection.ReadAsync(buffer, cancellationToken);
             if (read == 0)
             {
-                throw new EndOfStreamException("用戶端在送完 request header 前關閉連線");
+                throw new EndOfStreamException("The client closed the connection before sending the complete request headers");
             }
             request.Append(Encoding.ASCII.GetString(buffer, 0, read));
         }

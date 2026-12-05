@@ -142,3 +142,8 @@ tailnet.
 
 BSD-3-Clause. The native binaries contain `tailscale.com` and other Go modules; see
 `THIRD_PARTY_NOTICES.md` and the `licenses/` folder in the package.
+
+The package icon is [lyra](https://thenounproject.com/icon/lyra-3977270/) by Ahmad Arzaha from
+[Noun Project](https://thenounproject.com/)
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), cropped, resized, and placed on a
+white rounded background.

@@ -1,6 +1,6 @@
 namespace Lyrascale.IntegrationTests;
 
-/// <summary>First 監聽、Second 連入的一組連線</summary>
+/// <summary>A pair of connections in which First listens and Second connects</summary>
 internal sealed class ConnectedPair : IAsyncDisposable
 {
     private ConnectedPair(TailscaleListener listener, TailscaleConnection client, TailscaleConnection server)

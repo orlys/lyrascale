@@ -1,6 +1,6 @@
 #!/bin/sh
-# 編譯 Linux 產品版原生檔；在存放庫根目錄執行：sh src/Lyrascale.Native/build-linux.sh <rid>
-# 在 glibc 2.28 的容器裡編譯並試著載入，RHEL 8 等較舊的發行版才用得了
+# Builds the production Linux native library; run from the repository root: sh src/Lyrascale.Native/build-linux.sh <rid>
+# Builds in a glibc 2.28 container and tries to load the result, so that older distributions such as RHEL 8 can use it
 set -eu
 
 # almalinux:8

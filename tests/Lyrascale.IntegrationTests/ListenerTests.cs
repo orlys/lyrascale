@@ -87,7 +87,7 @@ public sealed class ListenerTests
         target?.Dispose();
 
         // Assert
-        Assert.True(alive, "節點在 listener 還在使用時被回收");
+        Assert.True(alive, "The node was collected while the listener was still in use");
     }
 
     [Theory]
@@ -109,7 +109,7 @@ public sealed class ListenerTests
         Assert.IsType<ArgumentOutOfRangeException>(exception);
     }
 
-    // 獨立成不內聯的方法，測試方法的堆疊上才不會留著節點的參考
+    // A separate non-inlined method, so that no reference to the node stays on the test method's stack
     [MethodImpl(MethodImplOptions.NoInlining)]
     private (TailscaleListener Listener, WeakReference<TailscaleServer> Server) ListenOnUnreferencedServer()
     {

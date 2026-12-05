@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
-/// <summary>處理序內 control server 加上兩個已上線的 ephemeral 節點</summary>
+/// <summary>An in-process control server plus two online ephemeral nodes</summary>
 public sealed class TailnetFixture : IAsyncLifetime
 {
     public string Root { get; } = Path.Combine(
@@ -42,7 +42,7 @@ public sealed class TailnetFixture : IAsyncLifetime
         });
     }
 
-    // xunit v2 只經由 IAsyncLifetime 釋放測試固件，所以這個型別不實作 IAsyncDisposable
+    // xunit v2 disposes fixtures only through IAsyncLifetime, so this type does not implement IAsyncDisposable
     public Task DisposeAsync()
     {
         First.Dispose();
@@ -52,8 +52,8 @@ public sealed class TailnetFixture : IAsyncLifetime
         DeleteDirectory(Root);
         if (counts is not { Servers: 0, Listeners: 0, Connections: 0, UdpSockets: 0, Operations: 0 })
         {
-            // 有原生控制代碼沒釋放：某個測試沒有 Dispose 自己建立的節點、接聽程式或連線
-            throw new InvalidOperationException($"原生 handle 沒有全部釋放：{counts}");
+            // Some native handles were not released: a test did not dispose a node, listener, or connection it created
+            throw new InvalidOperationException($"Not all native handles were released: {counts}");
         }
         return Task.CompletedTask;
     }
@@ -63,7 +63,7 @@ public sealed class TailnetFixture : IAsyncLifetime
         return address.AddressFamily == AddressFamily.InterNetwork;
     }
 
-    /// <summary>盡力刪除狀態目錄</summary>
+    /// <summary>Deletes a state directory on a best-effort basis</summary>
     public static void DeleteDirectory(string directory)
     {
         try
@@ -72,11 +72,12 @@ public sealed class TailnetFixture : IAsyncLifetime
         }
         catch (IOException)
         {
-            // Windows 上 tsnet 的檔案可能還沒釋放；暫存目錄留著不影響結果
+            // On Windows, tsnet may not have released its files yet; leaving the temporary directory behind
+            // does not affect the results
         }
         catch (UnauthorizedAccessException)
         {
-            // 同上
+            // Same as above
         }
     }
 }

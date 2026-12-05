@@ -8,7 +8,8 @@ using System.Net.Sockets;
 [Collection(TailnetCollection.Name)]
 public sealed class ServerTests
 {
-    // 沒有服務的本機連接埠：節點會一直等 control server，用來測試等待中的 Up
+    // A local port with no service: the node keeps waiting for the control server, which is used to test a
+    // pending Up
     private static readonly Uri s_unreachableControl = new("http://127.0.0.1:9");
 
     private readonly TailnetFixture _fixture;
@@ -115,7 +116,7 @@ public sealed class ServerTests
         Assert.IsAssignableFrom<OperationCanceledException>(exception);
     }
 
-    // 套件版本是 tailscale 的版本加第四碼，第四碼由 PackageVersionTests 檢查
+    // The package version is the tailscale version plus a fourth number, which PackageVersionTests checks
     [Fact]
     public void TailscaleVersion_OfNativeLibrary_MatchesAssemblyVersion()
     {
@@ -169,7 +170,7 @@ public sealed class ServerTests
         Assert.IsType<ObjectDisposedException>(exception);
         Assert.True(
             condition: stopwatch.Elapsed < TimeSpan.FromSeconds(15),
-            userMessage: $"Dispose 花了 {stopwatch.Elapsed}");
+            userMessage: $"Dispose took {stopwatch.Elapsed}");
     }
 
     [Fact]
@@ -182,12 +183,13 @@ public sealed class ServerTests
 
         // Act
         var disposing = server.DisposeAsync();
-        // 關閉上線的節點要登出並停掉網路堆疊，不可能在 DisposeAsync 回傳前就完成
+        // Shutting down an online node logs out and stops the network stack, which cannot finish before
+        // DisposeAsync returns
         var blocked = disposing.IsCompleted;
         await disposing.AsTask().WaitAsync(timeout.Token);
 
         // Assert
-        Assert.False(blocked, "DisposeAsync 等到關閉完成才返回");
+        Assert.False(blocked, "DisposeAsync waited for the shutdown to finish before returning");
     }
 
     [Fact]
@@ -233,9 +235,9 @@ public sealed class ServerTests
     {
         // Arrange
         var server = _fixture.CreateServer("disposed-state", s_unreachableControl);
-        // 節點啟動後，GetStateAsync 才會詢問本機的後端，而不是直接回傳 NoState
+        // Only after the node starts does GetStateAsync ask the local backend instead of returning NoState
         var up = server.UpAsync();
-        // 單一呼叫可能在 Dispose 前就完成；一次送出很多個，才會有還在進行中的
+        // A single call may finish before Dispose; issuing many at once ensures that some are still pending
         var pending = Enumerable
             .Range(0, 200)
             .Select(delegate (int _)
@@ -309,7 +311,7 @@ public sealed class ServerTests
 
         // Act
         await server.UpAsync(timeout.Token);
-        // 日誌在背景工作上投遞，UpAsync 完成時不一定已經送達
+        // Logs are delivered on a background task, so they may not have arrived when UpAsync completes
         while (messages.IsEmpty)
         {
             await Task.Delay(10, timeout.Token);

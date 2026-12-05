@@ -1,12 +1,12 @@
 <Project Sdk="Orikago.Sdk/0.2.1-preview">
   <PropertyGroup>
-    <!-- 原生檔名是 ABI 的一部分：C# 的 LibraryImport 與套件的 runtimes/ 都用 lyrascale_native -->
+    <!-- The native file name is part of the ABI: the C# LibraryImport and the package's runtimes/ both use lyrascale_native -->
     <AssemblyName>lyrascale_native</AssemblyName>
     <GoBuildMode>c-shared</GoBuildMode>
     <GoEnvironment>CGO_ENABLED=1</GoEnvironment>
-    <!-- build 產生測試版；publish -r <rid> 產生產品版 -->
+    <!-- build produces the test build; publish -r <rid> produces the production build -->
     <DefineConstants Condition="'$(RuntimeIdentifier)' == ''">testcontrol</DefineConstants>
-    <!-- 每次建置多花約 4 秒，本機不跑 -->
+    <!-- Adds about 4 seconds to every build, so it does not run locally -->
     <RunGoFmt>$(CI)</RunGoFmt>
     <RunGoVet>$(CI)</RunGoVet>
   </PropertyGroup>

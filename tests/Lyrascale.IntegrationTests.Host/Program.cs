@@ -1,8 +1,8 @@
 using Lyrascale;
 using Lyrascale.IntegrationTests.Host;
 
-// 參數：狀態目錄、control server 網址、要經由 tailnet 取得的網址。印出取得的內容
-// 或是 signals 與狀態目錄，見 Signals.cs
+// Arguments: the state directory, the control server URL, and a URL to fetch through the tailnet. Prints the
+// fetched content. Alternatively: signals and the state directory; see Signals.cs
 if ((args[0] is "signals") && OperatingSystem.IsLinux())
 {
     Signals.Run(args[1]);

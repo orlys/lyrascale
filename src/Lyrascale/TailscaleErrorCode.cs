@@ -1,24 +1,27 @@
 namespace Lyrascale;
 
-/// <summary>原生層回報的錯誤類別</summary>
-/// <remarks>數值與原生程式庫的狀態碼一致並跨越原生邊界，只能在尾端新增成員</remarks>
+/// <summary>The category of an error reported by the native layer</summary>
+/// <remarks>
+/// The values match the native library's status codes and cross the native boundary, so new members can only be
+/// added at the end
+/// </remarks>
 public enum TailscaleErrorCode
 {
-    /// <summary>一般失敗，細節見例外訊息</summary>
+    /// <summary>A general failure; see the exception message for details</summary>
     Failed = 1,
 
-    /// <summary>原生控制代碼不存在或已關閉</summary>
+    /// <summary>The native handle does not exist or has been closed</summary>
     InvalidHandle = 2,
 
-    /// <summary>傳給原生層的參數不正確</summary>
+    /// <summary>An argument passed to the native layer is invalid</summary>
     InvalidArgument = 3,
 
-    /// <summary>物件在操作期間被關閉</summary>
+    /// <summary>The object was closed during the operation</summary>
     Closed = 4,
 
-    /// <summary>操作被取消</summary>
+    /// <summary>The operation was canceled</summary>
     Canceled = 5,
 
-    /// <summary>原生層發生未預期的內部錯誤</summary>
+    /// <summary>An unexpected internal error occurred in the native layer</summary>
     InternalError = 6,
 }

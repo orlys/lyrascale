@@ -1,11 +1,12 @@
-# 個人預設 .editorconfig（專案無關的風格基準）
-# 規則說明見 AGENTS.md 與 rules/。只用內建 .NET 分析器，不依賴任何外部套件。
-# 比較運算子規則（001）無內建分析器可擋，依賴審查。
+# Personal default .editorconfig (a project-independent style baseline)
+# See AGENTS.md and rules/ for the rules. Uses only the built-in .NET analyzers, with no external packages.
+# No built-in analyzer enforces the comparison operator rule (001); it relies on review.
 # Remove the line below if you want to inherit .editorconfig settings from higher directories
 root = true
 
-#### 通用基準（所有檔案）####
-# 跨語言規則套用到所有檔案，不單只 .cs：行長（018）、換行／編碼／結尾（015）。
+#### Common baseline (all files) ####
+# Cross-language rules apply to all files, not just .cs: line length (018), and line endings, encoding, and final
+# newline (015).
 [*]
 charset = utf-8
 end_of_line = crlf
@@ -15,17 +16,17 @@ indent_style = space
 indent_size = 4
 max_line_length = 96
 
-# 縮排慣例為 2 的檔型（覆寫上面的 4）
-# MSBuild 與 NuGet 的 XML 檔（csproj/goproj/props/targets/slnx、nuget.config）沿用 SDK 範本與
-# .NET 生態的 2 格慣例
+# File types whose indentation convention is 2 (overrides the 4 above)
+# MSBuild and NuGet XML files (csproj/goproj/props/targets/slnx, nuget.config) follow the 2-space convention of
+# the SDK templates and the .NET ecosystem
 [{*.yml,*.yaml,*.json,*.json5,*.csproj,*.goproj,*.props,*.targets,*.slnx,nuget.config}]
 indent_size = 2
 
-# 殼層指令碼在 Linux 上執行，行尾一律 LF（與 .gitattributes 的 *.sh eol=lf 一致）
+# Shell scripts run on Linux, so they always use LF line endings (consistent with *.sh eol=lf in .gitattributes)
 [*.sh]
 end_of_line = lf
 
-# Go 原始碼：gofmt 規定以定位字元縮排，行尾 LF（與 .gitattributes 一致）
+# Go source: gofmt requires tab indentation and LF line endings (consistent with .gitattributes)
 [*.go]
 indent_style = tab
 end_of_line = lf
@@ -33,7 +34,8 @@ end_of_line = lf
 [{go.mod,go.sum,*.h,*.c}]
 end_of_line = lf
 
-# 語言或其工具規定以換行結尾的檔型（見 rules/015 的例外）：Go 由 gofmt 與 go 指令寫出，C 由語言標準規定
+# File types whose language or tools require a final newline (see the exceptions in rules/015): Go files are
+# written by gofmt and the go command, and the C standard requires it for C
 [{*.go,go.mod,go.sum,*.c,*.h}]
 insert_final_newline = true
 
@@ -42,42 +44,45 @@ insert_final_newline = true
 
 #### Analyzer diagnostics ####
 
-# CA1848（用 LoggerMessage 委派）：關閉。結構化記錄一律寫成
-# _logger.LogWarning("template", args) 的直接呼叫——範本保持單一字串
-# 字面值才能 grep、才能與警示規則比對（見 rules/048）。LoggerMessage.Define
-# 把範本搬進另一處宣告，正好把那個目的拆掉。
+# CA1848 (use LoggerMessage delegates): off. Structured logging is always written as direct calls such as
+# _logger.LogWarning("template", args): a template that stays a single string literal can be grepped and
+# matched against alert rules (see rules/048). LoggerMessage.Define moves the template into a separate
+# declaration, which defeats exactly that purpose.
 dotnet_diagnostic.CA1848.severity = none
 
-# CA1859（用具體型別而非介面以提升效能）：關閉。與 rules/035 直接衝突——
-# 035 要求對外回傳唯讀介面（IReadOnlyList<T>），不外露可變的 List<T>，
-# 買的是封裝；CA1859 賣的是一次介面分派，非熱路徑量不出來。
-# 看到這個警告不要把回傳型別改回具體型別。
+# CA1859 (use concrete types instead of interfaces for performance): off. It directly conflicts with rules/035:
+# 035 requires public members to return read-only interfaces (IReadOnlyList<T>) instead of exposing a mutable
+# List<T>, which buys encapsulation; CA1859 saves one interface dispatch, which is unmeasurable off hot paths.
+# If you see this warning, do not change the return type back to a concrete type.
 dotnet_diagnostic.CA1859.severity = none
 
-# 以下是規則集有明文要求、但分析器「預設不會報」的項目，一律明確啟用。
-# 只寫「不關」沒有用——它們預設就是關的，規則宣稱有分析器把關會變成空話。
+# The following items are explicitly required by the rule set but not reported by the analyzers by default, so
+# they are all enabled explicitly. Merely not disabling them does nothing: they are off by default, and the rules'
+# claim that an analyzer enforces them would be empty.
 
-# rules/049「CancellationToken 貫穿」的機械執行。預設只有 suggestion，提升為 warning。
-# 注意它擋的是「忘了傳」；明確傳 None/default 不報。
+# Mechanical enforcement of rules/049 (pass the CancellationToken all the way through). The default is only
+# suggestion; raised to warning. Note that it catches forgetting to pass the token; explicitly passing
+# None/default is not reported.
 dotnet_diagnostic.CA2016.severity = warning
 
-# rules/001 的格式化面向（漏用 IFormatProvider／CultureInfo 多載）。
-# 只報「沒傳 IFormatProvider」，不判斷該選 Invariant 還是 Current，選哪個仍依審查。
+# The formatting side of rules/001 (missing IFormatProvider/CultureInfo overloads).
+# It only reports a missing IFormatProvider and does not judge whether Invariant or Current is right; that choice
+# is still left to review.
 dotnet_diagnostic.CA1305.severity = warning
 dotnet_diagnostic.CA1304.severity = warning
 
-# rules/020：具名引數以宣告型別的參數名解析，覆寫時改名就是陷阱。
+# rules/020: named arguments bind to the parameter names of the declared type, so renaming them in an override is a trap.
 dotnet_diagnostic.CA1725.severity = warning
 
-# rules/038：不自己拋 Exception／NullReferenceException 等保留型別。
+# rules/038: do not throw reserved types such as Exception or NullReferenceException yourself.
 dotnet_diagnostic.CA2201.severity = warning
 
-# rules/092：憑證驗證全放行。設 warning 不設 error——現實上有時修不掉，
-# 但要逐處裁決範圍與註解，不是關掉。
+# rules/092: certificate validation that accepts everything. Set to warning, not error: in practice it sometimes
+# cannot be fixed, but each occurrence needs a decision on its scope and a comment, not a blanket disable.
 dotnet_diagnostic.CA5359.severity = warning
 
-# CA1711（型別後綴）刻意「不」啟用：後綴是否誤導要看場景，
-# 若它確實對應該型別在領域中的角色（MessageQueue 之類）就成立，沒有規則要求它。
+# CA1711 (type suffixes) is deliberately NOT enabled: whether a suffix misleads depends on the context; it is fine
+# when it matches the type's role in the domain (MessageQueue and the like), and no rule requires it.
 
 #### Core EditorConfig Options ####
 
@@ -86,7 +91,7 @@ indent_size = 4
 indent_style = space
 tab_width = 4
 
-# 行長度（編輯器輔助線；見 rules/018）
+# Line length (editor guideline; see rules/018)
 max_line_length = 96
 
 # New line preferences
@@ -159,7 +164,7 @@ csharp_style_var_elsewhere = true:warning
 csharp_style_var_for_built_in_types = true:warning
 csharp_style_var_when_type_is_apparent = true:warning
 
-# 運算式主體成員（010：除單行 lambda 外盡量不用 =>）
+# Expression-bodied members (010: avoid => except in single-line lambdas)
 csharp_style_expression_bodied_accessors = false:warning
 csharp_style_expression_bodied_constructors = false:silent
 csharp_style_expression_bodied_indexers = false:warning
@@ -175,7 +180,7 @@ csharp_style_pattern_matching_over_is_with_cast_check = true:warning
 csharp_style_prefer_extended_property_pattern = true:suggestion
 csharp_style_prefer_not_pattern = true:warning
 csharp_style_prefer_pattern_matching = true:suggestion
-# 011：不強制 switch 陳述式改寫成 switch 運算式
+# 011: do not force switch statements to be rewritten as switch expressions
 csharp_style_prefer_switch_expression = false:silent
 
 # Null-checking preferences
@@ -264,10 +269,10 @@ csharp_space_between_parentheses = false
 csharp_space_between_square_brackets = false
 
 # Wrapping preferences
-# 刻意設 true。實測（dotnet format whitespace）：設 false 並不會展開
-# `if (x) { y(); }` 這種單行區塊——它真正的作用是把沒有初始化式的自動屬性
-# `{ get; set; }` 拆成三行，那正好違反 032／063 要求的單行形狀。
-# 002 的單行區塊展開沒有任何設定辦得到，依賴審查；省略括號則由 IDE0011 擋。
+# Deliberately true. Tested with dotnet format whitespace: false does not expand single-line blocks such as
+# `if (x) { y(); }`; what it actually does is split auto-properties without an initializer,
+# `{ get; set; }`, into three lines, which breaks exactly the single-line shape that 032/063 require.
+# No setting can expand single-line blocks as 002 requires, so that relies on review; IDE0011 catches omitted braces.
 csharp_preserve_single_line_blocks = true
 csharp_preserve_single_line_statements = true
 
@@ -287,12 +292,13 @@ dotnet_naming_rule.non_field_members_should_be_pascal_case.severity = warning
 dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols = non_field_members
 dotnet_naming_rule.non_field_members_should_be_pascal_case.style = pascal_case
 
-# public const → PascalCase（須排在通用 const 規則之前：命名規則採「檔案順序中第一個符合者生效」）
+# public const → PascalCase (must come before the general const rule: the first matching naming rule in file
+# order wins)
 dotnet_naming_rule.public_const_should_be_pascal_case.severity = warning
 dotnet_naming_rule.public_const_should_be_pascal_case.symbols = public_const_field
 dotnet_naming_rule.public_const_should_be_pascal_case.style = pascal_case
 
-# 其餘 const（非 public 欄位、區域 const）→ SCREAMING_SNAKE_CASE
+# Other consts (non-public fields, local consts) → SCREAMING_SNAKE_CASE
 dotnet_naming_rule.const_should_be_screaming_snake_case.severity = warning
 dotnet_naming_rule.const_should_be_screaming_snake_case.symbols = const_field
 dotnet_naming_rule.const_should_be_screaming_snake_case.style = screaming_snake_case
@@ -363,12 +369,12 @@ dotnet_naming_style.screaming_snake_case.word_separator = _
 dotnet_naming_style.screaming_snake_case.capitalization = all_upper
 csharp_prefer_system_threading_lock = true:suggestion
 
-# （已移除 VS 範本殘留的重複 [*.{cs,vb}] 區段——其設定與上方 [*.cs]／[*] 重疊，
-#   且僅以 :suggestion 重設既有項，造成靜默弱化與混淆。）
+# (Removed the duplicate [*.{cs,vb}] section left over from the VS template: its settings overlapped [*.cs]/[*]
+#   above and only reset existing entries to :suggestion, which silently weakened them and caused confusion.)
 
 [tests/**/*.cs]
 
-# CA1707（識別項不應含底線）：測試專案關閉。rules/052 規定測試方法採
-# Method_Scenario_ExpectedResult 底線命名，且測試專案一律在存放庫根目錄的 tests/。
-# 生產碼仍保留此檢查——它擋的是 public API 用底線。
+# CA1707 (identifiers should not contain underscores): off for test projects. rules/052 requires test methods to
+# use Method_Scenario_ExpectedResult underscore naming, and test projects always live in tests/ at the repository
+# root. Production code keeps this check: it catches underscores in the public API.
 dotnet_diagnostic.CA1707.severity = none

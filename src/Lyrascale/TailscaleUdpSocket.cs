@@ -6,15 +6,16 @@ using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
 
-/// <summary>綁定在節點 tailnet 位址上的 UDP 通訊端</summary>
+/// <summary>A UDP socket bound to the node's tailnet address</summary>
 /// <remarks>
-/// 同時最多一個接收；傳送可以同時進行。UDP 不保證送達，也不保證順序。
-/// 封包只走 tailnet，不會從作業系統的網路送出
+/// At most one receive can be in progress at a time; sends can run concurrently. UDP guarantees neither delivery
+/// nor ordering. Packets travel only over the tailnet and are never sent through the operating system's network
 /// </remarks>
 public sealed class TailscaleUdpSocket : IDisposable
 {
     private readonly UdpHandle _handle;
-    // 讓節點在通訊端還在使用時不被回收，否則完成項會關掉節點
+    // Keeps the node from being collected while the socket is in use; otherwise its finalizer would
+    // shut the node down
     private readonly TailscaleServer _server;
     private volatile bool _disposed;
 
@@ -25,25 +26,29 @@ public sealed class TailscaleUdpSocket : IDisposable
         LocalEndPoint = localEndPoint;
     }
 
-    /// <summary>綁定的 tailnet 位址與連接埠</summary>
+    /// <summary>The bound tailnet address and port</summary>
     public IPEndPoint LocalEndPoint { get; }
 
-    /// <summary>傳送一個封包</summary>
+    /// <summary>Sends a packet</summary>
     /// <remarks>
-    /// 完成只代表已交給節點送出，不代表對方收到。取消只在開始傳送前有效。
-    /// IPv6 超過 1232 位元組的封包要分段；對方若是 tsnet 節點（包括本套件）或 1.102 以前的用戶端，會收不到
+    /// Completion only means the packet was handed to the node to send, not that the remote side received it.
+    /// Cancellation only takes effect before sending starts.
+    /// IPv6 packets larger than 1232 bytes must be fragmented; a remote tsnet node (including this package) or
+    /// a client older than 1.102 does not receive them
     /// </remarks>
-    /// <param name="datagram">封包內容，可以是空的；IPv4 最多 65507 位元組</param>
+    /// <param name="datagram">The packet contents, which can be empty; at most 65507 bytes for IPv4</param>
     /// <param name="remoteEndPoint">
-    /// 對方的 tailnet 位址與連接埠，位址類型要與 <see cref="LocalEndPoint"/> 相同
+    /// The remote tailnet address and port, which must be the same address family as <see cref="LocalEndPoint"/>
     /// </param>
-    /// <param name="cancellationToken">取消傳送</param>
+    /// <param name="cancellationToken">Cancels the send</param>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="remoteEndPoint"/> 為 <see langword="null"/>
+    /// <paramref name="remoteEndPoint"/> is <see langword="null"/>
     /// </exception>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">通訊端已 Dispose</exception>
-    /// <exception cref="TailscaleException">節點已關閉，或封包送不出去，例如太大</exception>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The socket has been disposed</exception>
+    /// <exception cref="TailscaleException">
+    /// The node has shut down, or the packet cannot be sent, for example because it is too large
+    /// </exception>
     public async Task SendAsync(
         ReadOnlyMemory<byte> datagram,
         IPEndPoint remoteEndPoint,
@@ -63,18 +68,19 @@ public sealed class TailscaleUdpSocket : IDisposable
             .ConfigureAwait(false);
     }
 
-    /// <summary>等待下一個封包</summary>
-    /// <remarks>取消等待不會丟掉封包：已經到達的封包會留給下一次呼叫</remarks>
-    /// <param name="cancellationToken">取消等待</param>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">通訊端已 Dispose</exception>
-    /// <exception cref="TailscaleException">節點已關閉或接收失敗</exception>
+    /// <summary>Waits for the next packet</summary>
+    /// <remarks>Canceling the wait does not drop packets: a packet that has already arrived is kept for the next call</remarks>
+    /// <param name="cancellationToken">Cancels the wait</param>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The socket has been disposed</exception>
+    /// <exception cref="TailscaleException">The node has shut down or receiving failed</exception>
     public async Task<UdpReceiveResult> ReceiveAsync(CancellationToken cancellationToken = default)
     {
         const int MAX_DATAGRAM_SIZE = 65535;
 
         ObjectDisposedException.ThrowIf(_disposed, this);
-        // ponytail: 借一塊裝得下任何封包的緩衝區再複製出來，不會截斷；要追效能時改成由呼叫端提供緩衝區
+        // ponytail: rents a buffer large enough for any packet and copies the data out, so nothing is
+        // truncated; when performance matters, let the caller provide the buffer instead
         var buffer = ArrayPool<byte>.Shared.Rent(MAX_DATAGRAM_SIZE);
         try
         {
@@ -87,7 +93,7 @@ public sealed class TailscaleUdpSocket : IDisposable
                     pin)
                 .ConfigureAwait(false);
             var remoteAddress = operation.Text ??
-                throw new InvalidOperationException("原生層沒有回傳對方的位址");
+                throw new InvalidOperationException("The native layer did not return the remote address");
             var remoteEndPoint = IPEndPoint.Parse(remoteAddress);
             var datagram = buffer.AsSpan(0, (int)received).ToArray();
             return new UdpReceiveResult(datagram, remoteEndPoint);
@@ -98,9 +104,9 @@ public sealed class TailscaleUdpSocket : IDisposable
         }
     }
 
-    /// <summary>關閉通訊端</summary>
+    /// <summary>Closes the socket</summary>
     /// <remarks>
-    /// 進行中的 <see cref="ReceiveAsync"/> 以 <see cref="ObjectDisposedException"/> 結束
+    /// A pending <see cref="ReceiveAsync"/> ends with <see cref="ObjectDisposedException"/>
     /// </remarks>
     public void Dispose()
     {

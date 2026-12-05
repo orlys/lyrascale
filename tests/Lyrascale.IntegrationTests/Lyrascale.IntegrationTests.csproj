@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- TestControl.cs 用 LibraryImport，產生的程式碼需要 unsafe -->
+    <!-- TestControl.cs uses LibraryImport, and the generated code requires unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
@@ -12,7 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Lyrascale/Lyrascale.csproj" />
-    <!-- 一併把執行檔複製到輸出目錄，HostProcessTests 會啟動它 -->
+    <!-- Also copies the executable to the output directory, where HostProcessTests starts it -->
     <ProjectReference
       Include="../Lyrascale.IntegrationTests.Host/Lyrascale.IntegrationTests.Host.csproj" />
     <ProjectReference

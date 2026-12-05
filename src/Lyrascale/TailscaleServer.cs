@@ -6,14 +6,16 @@ using Lyrascale.Interop;
 using System.Globalization;
 using System.Net;
 
-/// <summary>內嵌在目前處理序裡的 Tailscale 節點</summary>
+/// <summary>A Tailscale node embedded in the current process</summary>
 /// <remarks>
-/// 建構時只建立原生物件並寫入設定，不連網。<see cref="UpAsync"/> 啟動節點並等到連上 tailnet；
-/// 連線、監聽、UDP 與 WhoIs 在節點尚未啟動時也會自動啟動它；<see cref="GetIPAddresses"/> 與
-/// <see cref="GetStateAsync"/> 不會。
-/// 同一個處理序可以建立多個節點，但每個節點要有自己的狀態目錄：各自設定
-/// <see cref="TailscaleServerOptions.StateDirectory"/>、用不同的
-/// <see cref="TailscaleServerOptions.Hostname"/>，或是沒設狀態目錄的 ephemeral 節點（各自用臨時目錄）
+/// Construction only creates the native object and applies the options; it does not touch the network.
+/// <see cref="UpAsync"/> starts the node and waits until it joins the tailnet.
+/// Connecting, listening, UDP, and WhoIs also start the node automatically if it has not started yet;
+/// <see cref="GetIPAddresses"/> and <see cref="GetStateAsync"/> do not.
+/// A process can create several nodes, but each node needs its own state directory: set a different
+/// <see cref="TailscaleServerOptions.StateDirectory"/> for each, use a different
+/// <see cref="TailscaleServerOptions.Hostname"/>, or use ephemeral nodes without a state directory
+/// (each gets its own temporary directory)
 /// </remarks>
 public sealed class TailscaleServer : IDisposable, IAsyncDisposable
 {
@@ -21,18 +23,18 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
     private readonly long _id;
     private volatile bool _disposed;
 
-    /// <summary>以指定設定建立節點</summary>
-    /// <param name="options">節點設定</param>
+    /// <summary>Creates a node with the specified options</summary>
+    /// <param name="options">The node options</param>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="options"/> 為 <see langword="null"/>
+    /// <paramref name="options"/> is <see langword="null"/>
     /// </exception>
-    /// <exception cref="ArgumentException">設定值不正確</exception>
+    /// <exception cref="ArgumentException">An option value is invalid</exception>
     /// <exception cref="InvalidOperationException">
-    /// 沒設 <see cref="TailscaleServerOptions.StateDirectory"/>，也找不到預設的狀態目錄
+    /// <see cref="TailscaleServerOptions.StateDirectory"/> is not set and no default state directory can be found
     /// </exception>
-    /// <exception cref="PlatformNotSupportedException">目前處理序不是 64 位元</exception>
-    /// <exception cref="DllNotFoundException">找不到原生程式庫 <c>lyrascale_native</c></exception>
-    /// <exception cref="TailscaleException">原生層拒絕設定值</exception>
+    /// <exception cref="PlatformNotSupportedException">The current process is not 64-bit</exception>
+    /// <exception cref="DllNotFoundException">The native library <c>lyrascale_native</c> cannot be found</exception>
+    /// <exception cref="TailscaleException">The native layer rejected an option value</exception>
     public TailscaleServer(TailscaleServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -55,15 +57,15 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>連上 tailnet，並等到節點可以使用</summary>
+    /// <summary>Connects to the tailnet and waits until the node is ready to use</summary>
     /// <remarks>
-    /// 沒有 auth key、也沒有保存的狀態時，會一直等到使用者完成互動登入；登入網址會寫到
-    /// <see cref="TailscaleServerOptions.Log"/>
+    /// Without an auth key or saved state, waits until the user completes an interactive login; the login URL
+    /// is written to <see cref="TailscaleServerOptions.Log"/>
     /// </remarks>
-    /// <param name="cancellationToken">取消等待</param>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">連線或登入失敗</exception>
+    /// <param name="cancellationToken">Cancels the wait</param>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">Connecting or logging in failed</exception>
     public async Task UpAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -75,10 +77,10 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    /// <summary>取得節點目前的 Tailscale IP 位址</summary>
-    /// <remarks>節點尚未啟動或尚未取得位址時回傳空清單</remarks>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">原生層取得位址失敗</exception>
+    /// <summary>Gets the node's current Tailscale IP addresses</summary>
+    /// <remarks>Returns an empty list if the node has not started or has no addresses yet</remarks>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">The native layer failed to get the addresses</exception>
     public IReadOnlyList<IPAddress> GetIPAddresses()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -87,14 +89,14 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         return AddressParser.ParseIPAddresses(NativeText.Take(addresses) ?? string.Empty);
     }
 
-    /// <summary>取得節點目前的狀態</summary>
+    /// <summary>Gets the node's current state</summary>
     /// <remarks>
-    /// 不會啟動節點：節點還沒啟動時回傳 <see cref="TailscaleNodeState.NoState"/>
+    /// Does not start the node: returns <see cref="TailscaleNodeState.NoState"/> if the node has not started yet
     /// </remarks>
-    /// <param name="cancellationToken">取消等待</param>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">取得狀態失敗或逾時（10 秒）</exception>
+    /// <param name="cancellationToken">Cancels the wait</param>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">Getting the state failed or timed out (10 seconds)</exception>
     public async Task<TailscaleNodeState> GetStateAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -105,30 +107,35 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
                     NativeMethods.ServerStateAsync(_handle, state, out id, out error))
             .ConfigureAwait(false);
         var nodeState = (TailscaleNodeState)value;
-        // 原生層只回傳對應過的狀態；不認得的值在這裡擋下，不讓它變成未定義的列舉值（rules 068）
+        // The native layer only returns mapped states; reject unknown values here so they
+        // do not become undefined enum values (rules 068)
         if (!Enum.IsDefined(nodeState))
         {
             throw new InvalidOperationException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"原生層回傳未定義的節點狀態 {value}"));
+                $"The native layer returned an undefined node state {value}"));
         }
         return nodeState;
     }
 
-    /// <summary>查出 tailnet 位址屬於哪個節點與使用者</summary>
+    /// <summary>Finds the node and user that a tailnet address belongs to</summary>
     /// <remarks>
-    /// 常用來查 <see cref="TailscaleConnection.RemoteEndPoint"/> 的位址。查詢只看節點目前的網路地圖。
-    /// 節點尚未啟動時會自動啟動，但不等登入完成；還沒連上 tailnet 時回傳 <see langword="null"/>
+    /// Commonly used to look up the address in <see cref="TailscaleConnection.RemoteEndPoint"/>. The lookup only
+    /// uses the node's current network map.
+    /// Starts the node automatically if it has not started, but does not wait for login to finish; returns
+    /// <see langword="null"/> while the node is not yet connected to the tailnet
     /// </remarks>
-    /// <param name="address">tailnet 上的 IP 位址</param>
-    /// <param name="cancellationToken">取消等待</param>
-    /// <returns>位址所屬的節點與使用者；不屬於任何節點時為 <see langword="null"/></returns>
+    /// <param name="address">An IP address on the tailnet</param>
+    /// <param name="cancellationToken">Cancels the wait</param>
+    /// <returns>
+    /// The node and user that the address belongs to; <see langword="null"/> if it belongs to no node
+    /// </returns>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="address"/> 為 <see langword="null"/>
+    /// <paramref name="address"/> is <see langword="null"/>
     /// </exception>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">查詢失敗或逾時（10 秒）</exception>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">The lookup failed or timed out (10 seconds)</exception>
     public async Task<TailscaleIdentity?> WhoIsAsync(IPAddress address, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -143,18 +150,19 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         return operation.Text is { Length: > 0 } json ? TailscaleIdentity.FromJson(json) : null;
     }
 
-    /// <summary>以 TCP 連到 tailnet 上的主機</summary>
+    /// <summary>Opens a TCP connection to a host on the tailnet</summary>
     /// <remarks>
-    /// 節點尚未啟動時會自動啟動；還沒登入時，會等到登入完成或被取消。建議先呼叫 <see cref="UpAsync"/>
+    /// Starts the node automatically if it has not started; if it has not logged in yet, waits until login
+    /// completes or the call is canceled. Calling <see cref="UpAsync"/> first is recommended
     /// </remarks>
-    /// <param name="host">MagicDNS 名稱或 tailnet IP</param>
-    /// <param name="port">TCP 連接埠</param>
-    /// <param name="cancellationToken">取消連線</param>
-    /// <exception cref="ArgumentException"><paramref name="host"/> 為空白</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> 不在 1–65535</exception>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">連線失敗</exception>
+    /// <param name="host">A MagicDNS name or tailnet IP</param>
+    /// <param name="port">The TCP port</param>
+    /// <param name="cancellationToken">Cancels the connection attempt</param>
+    /// <exception cref="ArgumentException"><paramref name="host"/> is empty or white space</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not in the range 1–65535</exception>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">The connection failed</exception>
     public async Task<TailscaleConnection> ConnectAsync(
         string host,
         int port,
@@ -173,12 +181,15 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         return new TailscaleConnection(connection, this);
     }
 
-    /// <summary>在 tailnet 上監聽指定的 TCP 連接埠</summary>
-    /// <remarks>節點尚未啟動時會自動啟動，但不等登入完成；建議先呼叫 <see cref="UpAsync"/></remarks>
-    /// <param name="port">TCP 連接埠</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> 不在 1–65535</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">監聽失敗，例如連接埠已被使用</exception>
+    /// <summary>Listens on the specified TCP port on the tailnet</summary>
+    /// <remarks>
+    /// Starts the node automatically if it has not started, but does not wait for login to finish; calling
+    /// <see cref="UpAsync"/> first is recommended
+    /// </remarks>
+    /// <param name="port">The TCP port</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not in the range 1–65535</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">Listening failed, for example because the port is already in use</exception>
     public TailscaleListener Listen(int port)
     {
         ValidatePort(port);
@@ -197,32 +208,34 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         return new TailscaleListener(listener, port, this);
     }
 
-    /// <summary>在節點的 tailnet 位址上綁定 UDP 通訊端，用來收送封包</summary>
+    /// <summary>Binds a UDP socket to the node's tailnet address for sending and receiving packets</summary>
     /// <remarks>
-    /// 節點要先取得位址，請先呼叫 <see cref="UpAsync"/>。IPv4 與 IPv6 要各綁定一個，
-    /// 不能用 <see cref="IPAddress.Any"/>
+    /// The node needs an address first, so call <see cref="UpAsync"/> first. IPv4 and IPv6 each need their
+    /// own socket; <see cref="IPAddress.Any"/> cannot be used
     /// </remarks>
-    /// <param name="address">節點自己的位址，取自 <see cref="GetIPAddresses"/></param>
+    /// <param name="address">The node's own address, taken from <see cref="GetIPAddresses"/></param>
     /// <param name="port">
-    /// UDP 連接埠；<c>0</c> 代表自動選擇，結果見 <see cref="TailscaleUdpSocket.LocalEndPoint"/>
+    /// The UDP port; <c>0</c> picks one automatically, and the result is in
+    /// <see cref="TailscaleUdpSocket.LocalEndPoint"/>
     /// </param>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="address"/> 為 <see langword="null"/>
+    /// <paramref name="address"/> is <see langword="null"/>
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="address"/> 不是節點目前的位址</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> 不在 0–65535</exception>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
-    /// <exception cref="TailscaleException">綁定失敗，例如連接埠已被使用</exception>
+    /// <exception cref="ArgumentException"><paramref name="address"/> is not a current address of the node</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not in the range 0–65535</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
+    /// <exception cref="TailscaleException">Binding failed, for example because the port is already in use</exception>
     public TailscaleUdpSocket BindUdp(IPAddress address, int port)
     {
         ArgumentNullException.ThrowIfNull(address);
-        // IPEndPoint 會檢查連接埠的範圍
+        // IPEndPoint validates the port range
         var endPoint = new IPEndPoint(address, port).ToString();
         if (!GetIPAddresses().Contains(address))
         {
-            // 不是節點目前的位址：原生層會接受，但綁定後收不到封包
+            // Not a current address of the node: the native layer accepts it, but the socket
+            // never receives packets after binding
             throw new ArgumentException(
-                message: "不是節點目前的位址；請先呼叫 UpAsync，再從 GetIPAddresses 取得",
+                message: "Not a current address of the node; call UpAsync first, then get one from GetIPAddresses",
                 paramName: nameof(address));
         }
         if (NativeMethods.UdpBind(
@@ -236,35 +249,39 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
             Check(status, error);
         }
         var localEndPoint = NativeText.Take(local) ??
-            throw new InvalidOperationException("原生層沒有回傳綁定的位址");
+            throw new InvalidOperationException("The native layer did not return the bound address");
         return new TailscaleUdpSocket(socket, IPEndPoint.Parse(localEndPoint), this);
     }
 
-    /// <summary>建立經由這個節點連線的 HTTP 處理常式，給 <see cref="HttpClient"/> 連 tailnet 上的服務</summary>
+    /// <summary>
+    /// Creates an HTTP handler that connects through this node, so that <see cref="HttpClient"/> can reach
+    /// services on the tailnet
+    /// </summary>
     /// <remarks>
-    /// 處理常式的生命週期由呼叫端管理；節點 Dispose 後，這個處理常式建立新連線會失敗。
-    /// 不使用系統或環境變數設定的 Proxy；要經由 tailnet 上的 Proxy，請設定
-    /// <see cref="SocketsHttpHandler.Proxy"/> 並把 <see cref="SocketsHttpHandler.UseProxy"/> 設為
-    /// <see langword="true"/>
+    /// The caller manages the handler's lifetime; after the node is disposed, the handler fails to open new
+    /// connections. The handler does not use proxies configured by the system or by environment variables; to go
+    /// through a proxy on the tailnet, set <see cref="SocketsHttpHandler.Proxy"/> and set
+    /// <see cref="SocketsHttpHandler.UseProxy"/> to <see langword="true"/>
     /// </remarks>
-    /// <exception cref="ObjectDisposedException">節點已 Dispose</exception>
+    /// <exception cref="ObjectDisposedException">The node has been disposed</exception>
     public SocketsHttpHandler CreateHttpHandler()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return new SocketsHttpHandler
         {
             ConnectCallback = ConnectForHttpAsync,
-            // 系統 Proxy 到不了 tailnet，還會收到請求內容；tsnet 的 HTTPClient 也不用 Proxy
+            // The system proxy cannot reach the tailnet and would see the request contents;
+            // tsnet's HTTPClient does not use a proxy either
             UseProxy = false,
         };
     }
 
-    /// <summary>關閉節點，連同它的接聽程式、連線與 UDP 通訊端</summary>
+    /// <summary>Shuts down the node, along with its listeners, connections, and UDP sockets</summary>
     /// <remarks>
-    /// 會等 tsnet 關閉才傳回，可能需要數秒。節點本身進行中的操作以
-    /// <see cref="ObjectDisposedException"/> 結束；接聽程式與 UDP 通訊端上的以
-    /// <see cref="TailscaleException"/> 結束，連線的讀寫以 <see cref="IOException"/> 結束。
-    /// 其他執行緒正在呼叫這個節點，或同時 Dispose 時，可能提早傳回
+    /// Returns only after tsnet shuts down, which can take several seconds. Pending operations on the node itself
+    /// end with <see cref="ObjectDisposedException"/>; those on listeners and UDP sockets end with
+    /// <see cref="TailscaleException"/>, and connection reads and writes end with <see cref="IOException"/>.
+    /// May return early if other threads are calling this node or disposing it at the same time
     /// </remarks>
     public void Dispose()
     {
@@ -274,10 +291,12 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>關閉節點，連同它的接聽程式、連線與 UDP 通訊端，不卡住呼叫端</summary>
+    /// <summary>
+    /// Shuts down the node, along with its listeners, connections, and UDP sockets, without blocking the caller
+    /// </summary>
     /// <remarks>
-    /// 等待結束時 tsnet 已經關閉；其餘行為與 <see cref="Dispose"/> 相同。
-    /// 關閉期間會占用一條執行緒集區的執行緒
+    /// When the wait completes, tsnet has shut down; otherwise behaves like <see cref="Dispose"/>.
+    /// Shutting down occupies one thread-pool thread
     /// </remarks>
     public ValueTask DisposeAsync()
     {

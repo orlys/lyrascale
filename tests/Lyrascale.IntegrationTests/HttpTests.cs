@@ -42,8 +42,9 @@ public sealed class HttpTests
         using var listener = _fixture.First.Listen(9034);
         var serving = RespondOverTlsAsync(listener, certificate, "hello over tls", timeout.Token);
         using var handler = _fixture.Second.CreateHttpHandler();
-        // 自簽憑證的鏈驗證必然失敗：只接受位元組完全相同的那一張（葉憑證釘選），範圍只有這個
-        // 處理常式。憑證是測試自己產生的，放行不會影響其他連線
+        // Chain validation of a self-signed certificate always fails: accept only the byte-for-byte identical
+        // certificate (leaf pinning), and only in this handler. The test generates the certificate itself, so
+        // accepting it does not affect other connections
         handler.SslOptions.RemoteCertificateValidationCallback = (_, remote, _, _) =>
         {
             return (remote is not null) &&
@@ -70,7 +71,7 @@ public sealed class HttpTests
         using var http = new HttpClient(_fixture.Second.CreateHttpHandler());
         var uri = new Uri($"http://{_fixture.FirstAddress}:9032/");
         var originalProxy = HttpClient.DefaultProxy;
-        // 系統或環境變數設定的 proxy 在本機網路上，不在 tailnet 上
+        // A proxy configured by the system or environment variables is on the local network, not on the tailnet
         HttpClient.DefaultProxy = new WebProxy("http://127.0.0.1:9");
 
         // Act
@@ -129,15 +130,17 @@ public sealed class HttpTests
 
     private static X509Certificate2 CreateCertificate()
     {
-        // 刻意用 BCL 的 ECDsa 與 CertificateRequest：憑證要交給 SslStream，TLS 交握本來就由作業系統
-        // 執行。演算法被政策停用時，改用 BouncyCastle 產生憑證一樣會交握失敗，只是多一個套件
+        // Deliberately uses the BCL's ECDsa and CertificateRequest: the certificate goes to SslStream, and the
+        // operating system performs the TLS handshake anyway. If policy disables the algorithm, a certificate
+        // generated with BouncyCastle fails the handshake just the same, with one more package
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest("CN=lyrascale", key, HashAlgorithmName.SHA256);
-        // TLS 用真實時鐘檢查有效期，不能換成假的時間
+        // TLS checks the validity period against the real clock, so a fake time cannot be used
         var now = TimeProvider.System.GetUtcNow();
         using var certificate = request.CreateSelfSigned(now.AddMinutes(-5), now.AddHours(1));
-        // Windows 的 TLS 不能直接用記憶體裡的私鑰，匯出再載入後才能用；
-        // 在服務之類的工作階段裡寫不了使用者金鑰庫，所以用機器金鑰庫，Dispose 時會刪除
+        // TLS on Windows cannot use an in-memory private key directly, only after exporting and reloading it;
+        // sessions such as services cannot write to the user key store, so use the machine key store, and the key
+        // is deleted on Dispose
         return X509CertificateLoader.LoadPkcs12(
             data: certificate.Export(X509ContentType.Pkcs12),
             password: null,

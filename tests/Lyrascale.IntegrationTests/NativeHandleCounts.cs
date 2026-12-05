@@ -1,6 +1,6 @@
 namespace Lyrascale.IntegrationTests;
 
-/// <summary>原生端各對照表目前持有的控制代碼數</summary>
+/// <summary>The number of handles that each native handle table currently holds</summary>
 public sealed record NativeHandleCounts
 {
     public required long Servers { get; set; }

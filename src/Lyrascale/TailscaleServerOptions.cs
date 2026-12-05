@@ -1,61 +1,70 @@
 namespace Lyrascale;
 
-/// <summary>建立 <see cref="TailscaleServer"/> 時使用的設定</summary>
-/// <remarks>設定只在建立節點時寫入原生層，之後修改這個物件不會影響已建立的節點</remarks>
+/// <summary>Options used to create a <see cref="TailscaleServer"/></summary>
+/// <remarks>
+/// The options are written to the native layer only when the node is created; changing this object afterwards
+/// does not affect nodes that already exist
+/// </remarks>
 public sealed class TailscaleServerOptions
 {
     private const int MAX_HOSTNAME_LENGTH = 63;
 
-    /// <summary>節點狀態目錄，內含節點的私密金鑰</summary>
+    /// <summary>The node's state directory, which holds the node's private key</summary>
     /// <remarks>
-    /// <see langword="null"/> 時，<see cref="Ephemeral"/> 的節點在啟動時建立權限只限目前使用者的臨時目錄，
-    /// tsnet 關閉後刪除；處理序當掉時會留下來。其他節點使用本機應用程式資料目錄下的
-    /// <c>lyrascale/</c> 加上小寫的 <see cref="Hostname"/>：Windows 是 <c>%LocalAppData%</c>，
-    /// Linux 是 <c>$XDG_DATA_HOME</c> 或 <c>~/.local/share</c>，macOS 是 <c>~/Library/Application Support</c>
+    /// When <see langword="null"/>, an <see cref="Ephemeral"/> node creates a temporary directory that only the
+    /// current user can access when it starts, and deletes it after tsnet shuts down; the directory is left
+    /// behind if the process crashes. Other nodes use <c>lyrascale/</c> plus the lowercase
+    /// <see cref="Hostname"/> under the local application data directory: <c>%LocalAppData%</c> on Windows,
+    /// <c>$XDG_DATA_HOME</c> or <c>~/.local/share</c> on Linux, and <c>~/Library/Application Support</c> on macOS
     /// </remarks>
     public string? StateDirectory { get; set; }
 
-    /// <summary>向 control server 回報的主機名稱，也就是節點在 tailnet 上的裝置名稱</summary>
+    /// <summary>The host name reported to the control server, which is the node's device name on the tailnet</summary>
     /// <remarks>
-    /// 只能用英文字母、數字與連字號，最多 63 個字元，開頭與結尾不能是連字號。
-    /// 沒設 <see cref="StateDirectory"/> 時也用來命名狀態目錄，所以同一個使用者的不同應用程式要用不同的名稱
+    /// Can contain only ASCII letters, digits, and hyphens, can be at most 63 characters, and cannot start or end
+    /// with a hyphen. When <see cref="StateDirectory"/> is not set, it also names the state directory, so different
+    /// applications of the same user need different names
     /// </remarks>
     public required string Hostname { get; set; } = default!;
 
-    /// <summary>建立節點用的 auth key</summary>
+    /// <summary>The auth key used to register the node</summary>
     /// <remarks>
-    /// 節點已有保存的狀態時不會使用。<see langword="null"/> 時，tsnet 會改讀環境變數
-    /// <c>TS_AUTHKEY</c> 或 <c>TS_AUTH_KEY</c>，也會讀 <c>TS_CLIENT_SECRET</c>。
-    /// OAuth client secret 需要 <c>AdvertiseTags</c>，本套件不能設定，所以環境裡有
-    /// <c>TS_CLIENT_SECRET</c> 時，即使有保存的狀態，啟動也會失敗
+    /// Not used when the node already has saved state. When <see langword="null"/>, tsnet reads the environment
+    /// variable <c>TS_AUTHKEY</c> or <c>TS_AUTH_KEY</c> instead, and also reads <c>TS_CLIENT_SECRET</c>.
+    /// An OAuth client secret requires <c>AdvertiseTags</c>, which this package cannot set, so when
+    /// <c>TS_CLIENT_SECRET</c> is in the environment, starting fails even if there is saved state
     /// </remarks>
     public string? AuthKey { get; set; }
 
-    /// <summary>control server 網址</summary>
+    /// <summary>The control server URL</summary>
     /// <remarks>
-    /// <see langword="null"/> 時，tsnet 會改讀環境變數 <c>TS_CONTROL_URL</c>，沒有才用 Tailscale 的預設值
+    /// When <see langword="null"/>, tsnet reads the environment variable <c>TS_CONTROL_URL</c> instead, and uses
+    /// the Tailscale default only if that is not set either
     /// </remarks>
     public Uri? ControlUrl { get; set; }
 
-    /// <summary>是否以 ephemeral 節點註冊</summary>
+    /// <summary>Whether to register as an ephemeral node</summary>
     /// <remarks>
-    /// 節點關閉時會登出。<see cref="AuthKey"/> 也要是 ephemeral 的 auth key，裝置才會從 tailnet 移除；
-    /// 用一般的 auth key 時，裝置會留在清單上，金鑰卻已過期
+    /// The node logs out when it shuts down. <see cref="AuthKey"/> must also be an ephemeral auth key for the
+    /// device to be removed from the tailnet; with a regular auth key, the device stays in the list with an
+    /// expired key
     /// </remarks>
     public bool Ephemeral { get; set; }
 
-    /// <summary>接收 tsnet 日誌的委派</summary>
+    /// <summary>A delegate that receives tsnet logs</summary>
     /// <remarks>
-    /// <see langword="null"/> 時丟棄日誌。委派在背景執行緒上依序被呼叫，可以呼叫同一個節點；
-    /// 積壓超過 1024 則時丟棄新的日誌；委派丟出的例外會被忽略
+    /// When <see langword="null"/>, logs are discarded. The delegate is called sequentially on a background thread
+    /// and may call the same node; when more than 1024 entries are backed up, new entries are discarded;
+    /// exceptions thrown by the delegate are ignored
     /// </remarks>
     public Action<string>? Log { get; set; }
 
-    /// <summary>是否把 tsnet 的日誌上傳到 Tailscale（log.tailscale.com）</summary>
+    /// <summary>Whether to upload tsnet logs to Tailscale (log.tailscale.com)</summary>
     /// <remarks>
-    /// 預設為 <see langword="false"/>。tsnet 只能整個處理序一起關閉上傳：處理序裡只要有一個節點沒有開啟，啟動之後
-    /// 所有節點都不再上傳，也無法重新開啟。環境變數 <c>TS_NO_LOGS_NO_SUPPORT=true</c> 同樣會關閉上傳。tailnet 要求
-    /// network flow log 時，關閉上傳的節點會被停止
+    /// Defaults to <see langword="false"/>. tsnet can only disable uploading for the whole process: once any node
+    /// in the process that does not enable it has started, no node uploads anymore, and uploading cannot be
+    /// turned back on. The environment variable <c>TS_NO_LOGS_NO_SUPPORT=true</c> also disables uploading. When
+    /// the tailnet requires network flow logs, nodes with uploading disabled are stopped
     /// </remarks>
     public bool UploadLogs { get; set; }
 
@@ -69,7 +78,7 @@ public sealed class TailscaleServerOptions
         if (!IsDnsLabel(Hostname))
         {
             throw new ArgumentException(
-                "Hostname 只能用英文字母、數字與連字號，最多 63 個字元，開頭與結尾不能是連字號",
+                "Hostname can contain only ASCII letters, digits, and hyphens, can be at most 63 characters, and cannot start or end with a hyphen",
                 nameof(Hostname));
         }
         if (AuthKey is not null)
@@ -78,30 +87,31 @@ public sealed class TailscaleServerOptions
         }
         if (ControlUrl is { IsAbsoluteUri: false })
         {
-            throw new ArgumentException("ControlUrl 必須是絕對網址", nameof(ControlUrl));
+            throw new ArgumentException("ControlUrl must be an absolute URL", nameof(ControlUrl));
         }
     }
 
-    // ephemeral 節點沒設時回傳 null，由原生層建立臨時目錄
+    // Returns null for an ephemeral node without a state directory; the native layer then creates a temporary one
     internal string? ResolveStateDirectory()
     {
         if (StateDirectory is not null || Ephemeral)
         {
             return StateDirectory;
         }
-        // DoNotVerify：目錄還不存在時也回傳路徑，tsnet 啟動時會建立
+        // DoNotVerify: returns the path even if the directory does not exist yet; tsnet creates it on start
         var root = Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.DoNotVerify);
         if (root.Length == 0)
         {
-            // 空字串會讓 Path.Combine 得到相對路徑，私鑰就落到工作目錄
-            throw new InvalidOperationException("找不到目前使用者的本機應用程式資料目錄，請設定 StateDirectory");
+            // An empty string would make Path.Combine return a relative path, putting the private key in the
+            // working directory
+            throw new InvalidOperationException("Cannot find the current user's local application data directory; set StateDirectory");
         }
         return Path.Combine(root, "lyrascale", Hostname.ToLowerInvariant());
     }
 
-    // 用來命名狀態目錄，所以不能含路徑字元
+    // Used to name the state directory, so it cannot contain path characters
     private static bool IsDnsLabel(string value)
     {
         if (value.Length > MAX_HOSTNAME_LENGTH || value[0] == '-' || value[^1] == '-')

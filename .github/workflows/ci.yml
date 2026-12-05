@@ -1,6 +1,7 @@
-# 只在推送到 main、推送 v* 標記或手動觸發時執行，以控制私有存放庫的 Actions 分鐘數；
-# 其他分支推送到自架的 GitLab 測試（.gitlab-ci.yml）。
-# 打包結果上傳為成品；只有 v* 標記會發佈到 nuget.org（publish），發佈後下架舊版本（unlist）。
+# Runs only on pushes to main, pushes of v* tags, or manual triggers, to limit the Actions minutes of this private
+# repository; pushes to other branches are tested on the self-hosted GitLab (.gitlab-ci.yml).
+# The package is uploaded as an artifact; only v* tags are published to nuget.org (publish), and older versions are
+# unlisted after publishing (unlist).
 name: ci
 
 on:
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       unlist:
-        description: 只下架比 nuget.org 上最新版本舊的版本，不建置
+        description: Only unlist versions older than the latest version on nuget.org, without building
         type: boolean
         default: false
 
@@ -23,7 +24,7 @@ env:
 
 jobs:
   linux-x64:
-    # 手動只下架時不建置；pack 與 publish 跟著略過
+    # A manual unlist-only run does not build; pack and publish are skipped along with it
     if: ${{ !inputs.unlist }}
     runs-on: ubuntu-latest
     steps:
@@ -38,20 +39,20 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: 10.0.x
-      - name: Go 格式與 vet
+      - name: Go format and vet
         working-directory: src/Lyrascale.Native
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
           go vet -tags testcontrol ./...
-      - name: Go 測試
+      - name: Go tests
         working-directory: src/Lyrascale.Native
         run: go test ./...
-      - name: C# 格式
+      - name: C# format
         run: dotnet format Lyrascale.slnx --verify-no-changes
-      - name: 測試
+      - name: Test
         run: dotnet test Lyrascale.slnx -c Release
-      - name: 編譯產品版原生檔
+      - name: Build the production native library
         run: sh src/Lyrascale.Native/build-linux.sh linux-x64
       # v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -91,14 +92,14 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: 10.0.x
-      - name: C 編譯器
+      - name: C compiler
         run: gcc --version || cc --version
-      - name: 測試
+      - name: Test
         run: dotnet test Lyrascale.slnx -c Release
-      - name: 編譯產品版原生檔（Linux）
+      - name: Build the production native library (Linux)
         if: runner.os == 'Linux'
         run: sh src/Lyrascale.Native/build-linux.sh ${{ matrix.rid }}
-      - name: 編譯產品版原生檔
+      - name: Build the production native library
         if: runner.os != 'Linux'
         working-directory: src/Lyrascale.Native
         run: go build -buildmode=c-shared -trimpath -ldflags "-s -w" -o "../../artifacts/native/${{ matrix.rid }}/${{ matrix.file }}" .
@@ -129,29 +130,30 @@ jobs:
         with:
           pattern: native-*
           path: artifacts/native
-      - name: 整理原生檔目錄
+      - name: Arrange the native library directories
         run: |
           for directory in artifacts/native/native-*; do
             mv "$directory" "artifacts/native/${directory#artifacts/native/native-}"
           done
           find artifacts/native -type f
-      - name: 收集 Go 相依套件授權
+      - name: Collect the Go dependency licenses
         working-directory: src/Lyrascale.Native
         run: |
           go install github.com/google/go-licenses/v2@v2.0.1
-          # 各平台連結的模組不同（Windows 多了 wintun 等），每個平台各收一次再合併
-          # 自己的模組不收：LICENSE.md 在模組目錄外，套件已用 PackageLicenseExpression 標示
+          # Each platform links different modules (Windows adds wintun and others), so collect once per platform and merge
+          # Skip our own module: LICENSE.md is outside the module directory, and the package already declares it with
+          # PackageLicenseExpression
           for target in linux/amd64 linux/arm64 windows/amd64 darwin/arm64; do
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=1 "$(go env GOPATH)/bin/go-licenses" save . \
               --save_path "../../artifacts/licenses-by-target/${target/\//-}" --ignore github.com/orlys/lyrascale/native
           done
-          # go-licenses 存出的檔案是唯讀的
+          # go-licenses saves the files as read-only
           chmod -R u+w ../../artifacts/licenses-by-target
           mkdir -p ../../artifacts/licenses
           for dir in ../../artifacts/licenses-by-target/*/; do
             cp -r "$dir". ../../artifacts/licenses/
           done
-      - name: 打包
+      - name: Pack
         run: >-
           dotnet pack src/Lyrascale/Lyrascale.csproj -c Release -o artifacts/packages
           -p:RequireNativeAssets=true -p:ContinuousIntegrationBuild=true
@@ -162,10 +164,11 @@ jobs:
           path: artifacts/packages/*.nupkg
           retention-days: 7
 
-  # Trusted Publishing：NuGet/login 以 GitHub 的 OIDC 權杖換一小時效期的金鑰，存放庫裡不存金鑰。
-  # nuget.org 的政策：owner orlys、repository lyrascale、workflow file ci.yml。發佈無法撤回。
+  # Trusted Publishing: NuGet/login exchanges GitHub's OIDC token for a key that is valid for one hour; the repository
+  # stores no key. The nuget.org policy: owner orlys, repository lyrascale, workflow file ci.yml. Publishing cannot be
+  # undone.
   publish:
-    # 手動觸發時選了標記也不發佈
+    # A manual trigger does not publish, even when a tag is selected
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: pack
     runs-on: ubuntu-latest
@@ -182,13 +185,13 @@ jobs:
         with:
           name: package
           path: artifacts/packages
-      - name: 標記要與套件版本相同
+      - name: The tag must match the package version
         run: |
           if [ ! -f "artifacts/packages/Lyrascale.${GITHUB_REF_NAME#v}.nupkg" ]; then
-            echo "::error::$GITHUB_REF_NAME 與套件版本不符：$(ls artifacts/packages)"
+            echo "::error::$GITHUB_REF_NAME does not match the package version: $(ls artifacts/packages)"
             exit 1
           fi
-      # 金鑰效期一小時，所以放在推送前一步才取得
+      # The key is valid for one hour, so get it in the step right before the push
       - name: NuGet login
         id: login
         # v1.2.0
@@ -201,13 +204,14 @@ jobs:
           --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
           --source https://api.nuget.org/v3/index.json
 
-  # 只留最新的版本：比它舊的全部下架；nuget.org 的 delete 就是 unlist。
-  # 發佈後以標記的版本為準（registration 可能還沒收錄剛發佈的版本）；
-  # 手動觸發並勾選 unlist 時以 nuget.org 上最新的版本為準，補做漏掉的下架。
-  # 用的是同一個 Trusted Publishing 政策，政策要開啟 unlist 權限
+  # Keep only the latest version: unlist every older one; delete on nuget.org means unlist.
+  # After a publish, the tagged version is the reference (the registration may not include the just-published version
+  # yet); on a manual trigger with unlist checked, the latest version on nuget.org is the reference, to catch up on
+  # missed unlisting.
+  # Uses the same Trusted Publishing policy, which must have the unlist permission enabled
   unlist:
     needs: publish
-    # publish 被略過時（手動觸發）也要能執行，所以用 !cancelled()
+    # Must also run when publish is skipped (manual trigger), hence !cancelled()
     if: >-
       !cancelled() && (needs.publish.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && inputs.unlist))
@@ -226,20 +230,21 @@ jobs:
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
           user: orlys
-      - name: 下架舊版本
-        # 明寫 bash 才有 pipefail，jq 失敗時這一步才會失敗
+      - name: Unlist old versions
+        # Set bash explicitly to get pipefail, so this step fails when jq fails
         shell: bash
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           status=$(curl -sS --compressed -o registration.json -w '%{http_code}' \
             https://api.nuget.org/v3/registration5-gz-semver2/lyrascale/index.json)
-          # 第一次發佈時套件還沒有 registration
+          # On the first publish, the package has no registration yet
           if [ "$status" = 404 ]; then exit 0; fi
-          if [ "$status" != 200 ]; then echo "::error::registration 回應 $status"; exit 1; fi
-          # 逐碼比數字；沒有第四碼的 1.104.7 比 1.104.7.1 舊
+          if [ "$status" != 200 ]; then echo "::error::registration responded with $status"; exit 1; fi
+          # Compare number by number; 1.104.7, which has no fourth number, is older than 1.104.7.1
           parts='def parts: split(".") | map(tonumber);'
-          # ponytail: 只讀內嵌的分頁；超過 128 個版本後 nuget.org 不再內嵌，jq 會失敗，屆時改成逐頁讀取
+          # ponytail: reads only the inlined pages; beyond 128 versions nuget.org stops inlining them and jq fails,
+          # so switch to reading page by page then
           listed='.items[].items[].catalogEntry | select(.listed != false)'
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             version=${GITHUB_REF_NAME#v}
@@ -247,11 +252,11 @@ jobs:
             version=$(jq -r "$parts [$listed | .version] | max_by(parts) // empty" registration.json)
           fi
           if [ -z "$version" ]; then exit 0; fi
-          echo "保留 $version，下架比它舊的版本"
+          echo "Keeping $version and unlisting older versions"
           jq -r --arg version "$version" \
             "$parts $listed | select((.version | parts) < (\$version | parts)) | .version" registration.json |
             while read -r old; do
-              echo "下架 $old"
+              echo "Unlisting $old"
               dotnet nuget delete Lyrascale "$old" --api-key "$NUGET_API_KEY" \
                 --source https://api.nuget.org/v3/index.json --non-interactive
             done

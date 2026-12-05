@@ -2,7 +2,7 @@ namespace Lyrascale.Interop;
 
 using System.Runtime.InteropServices;
 
-/// <summary>原生連線控制代碼</summary>
+/// <summary>A native connection handle</summary>
 internal sealed class ConnectionHandle : SafeHandle
 {
     public ConnectionHandle()

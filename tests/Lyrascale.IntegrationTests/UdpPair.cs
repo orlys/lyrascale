@@ -3,7 +3,7 @@ namespace Lyrascale.IntegrationTests;
 using System.Net;
 using System.Net.Sockets;
 
-/// <summary>First 與 Second 各綁定一個 UDP 通訊端</summary>
+/// <summary>First and Second each bind a UDP socket</summary>
 internal sealed class UdpPair : IDisposable
 {
     private UdpPair(TailscaleUdpSocket first, TailscaleUdpSocket second)
@@ -22,7 +22,8 @@ internal sealed class UdpPair : IDisposable
         AddressFamily family,
         CancellationToken cancellationToken)
     {
-        // UDP 不重送；先用 TCP 連一次，確認兩邊都認得對方、通道也建立好了
+        // UDP does not retransmit; connect once over TCP first to make sure both sides know each other and the
+        // path is established
         await using (await ConnectedPair.CreateAsync(fixture, port, cancellationToken))
         {
         }

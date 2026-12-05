@@ -2,7 +2,7 @@ namespace Lyrascale.Interop;
 
 using System.Runtime.InteropServices;
 
-/// <summary>原生節點控制代碼</summary>
+/// <summary>A native node handle</summary>
 internal sealed class ServerHandle : SafeHandle
 {
     public ServerHandle()
@@ -10,8 +10,11 @@ internal sealed class ServerHandle : SafeHandle
     {
     }
 
-    /// <summary>為 <see langword="true"/> 時，釋放會等 tsnet 真正關閉才傳回</summary>
-    /// <remarks>只經由完成項釋放時維持 <see langword="false"/>，不阻塞完成項執行緒</remarks>
+    /// <summary>When <see langword="true"/>, releasing returns only after tsnet has actually shut down</summary>
+    /// <remarks>
+    /// Stays <see langword="false"/> when the handle is released only by the finalizer, so the finalizer thread
+    /// is not blocked
+    /// </remarks>
     public bool WaitOnRelease { get; set; }
 
     public override bool IsInvalid

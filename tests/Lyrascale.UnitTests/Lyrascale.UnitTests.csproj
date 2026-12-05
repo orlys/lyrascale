@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- 測試用的 MemoryManager 要建立 MemoryHandle -->
+    <!-- The test MemoryManager creates a MemoryHandle, which requires unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>

@@ -2,7 +2,7 @@ namespace Lyrascale.Interop;
 
 using System.Runtime.InteropServices;
 
-/// <summary>原生接聽程式控制代碼</summary>
+/// <summary>A native listener handle</summary>
 internal sealed class ListenerHandle : SafeHandle
 {
     public ListenerHandle()

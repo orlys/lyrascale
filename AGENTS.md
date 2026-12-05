@@ -93,6 +93,10 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
 
 遵守 orlys/rules。本專案另外：
 
+- **rules 041、046 的例外。** 程式碼與設定檔裡的文字（XML 文件、註解、例外訊息、CI 的步驟名稱與訊息）
+  一律用美式英文，因為 XML 文件會隨套件出現在使用者的 IntelliSense 裡。Markdown 文件不在此限：
+  `README.zh-TW.md`、`AGENTS.md`、`BRIEF.md` 用繁體中文，`README.md` 與 `THIRD_PARTY_NOTICES.md` 用英文。
+
 - **rules 090 的例外。** rules 090 預設把第二種語言隔離成獨立處理序並以 gRPC 溝通。
   本專案的目的就是把節點內嵌進同一個處理序，而 tsnet 只有 Go 版本、且需要持續跟上游同步，
   所以用 P/Invoke 載入 Go c-shared 程式庫。

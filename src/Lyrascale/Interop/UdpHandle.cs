@@ -2,7 +2,7 @@ namespace Lyrascale.Interop;
 
 using System.Runtime.InteropServices;
 
-/// <summary>原生 UDP 通訊端控制代碼</summary>
+/// <summary>A native UDP socket handle</summary>
 internal sealed class UdpHandle : SafeHandle
 {
     public UdpHandle()

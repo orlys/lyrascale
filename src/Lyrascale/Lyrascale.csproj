@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Lyrascale</PackageId>
-    <!-- 版本是 tailscale 的版本加第四碼：每個 tailscale 版本從 .1 開始，同一個 tailscale 版本再發佈時遞增，升級 tailscale 時改回 .1 -->
+    <!-- The version is the tailscale version plus a fourth number: each tailscale version starts at .1, the number increments when the same tailscale version is released again, and it resets to .1 when tailscale is upgraded -->
     <TailscaleVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Lyrascale.Native/go.mod')), '(?&lt;=tailscale.com v)[-.0-9A-Za-z]+'))</TailscaleVersion>
     <Version>$(TailscaleVersion).1</Version>
     <Description>
@@ -12,9 +12,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- PDB 內嵌在 dll：NuGet 檢查 Source Link、Deterministic、Compiler Flags 讀的都是 PDB；不另外發佈 snupkg -->
+    <!-- "lyra" by Ahmad Arzaha from Noun Project (CC BY 3.0); the attribution is in THIRD_PARTY_NOTICES.md -->
+    <PackageIcon>icon.png</PackageIcon>
+    <!-- Embed the PDB in the dll: the NuGet checks for Source Link, Deterministic, and Compiler Flags all read the PDB; no separate snupkg is published -->
     <DebugType>embedded</DebugType>
-    <!-- 產生的程式碼（LibraryImport、AssemblyInfo）不在 git 裡，內嵌進 PDB，Source Link 才完整 -->
+    <!-- Generated code (LibraryImport, AssemblyInfo) is not in git, so embed it in the PDB to make Source Link complete -->
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <NativeArtifacts>$(MSBuildThisFileDirectory)../../artifacts/native/</NativeArtifacts>
     <LicenseArtifacts>$(MSBuildThisFileDirectory)../../artifacts/licenses/</LicenseArtifacts>
@@ -25,10 +27,11 @@
     <InternalsVisibleTo Include="Lyrascale.IntegrationTests.Host" />
   </ItemGroup>
   <ItemGroup>
-    <!-- 根目錄的 README 同時是套件頁，裡面不放指向存放庫的相對連結（nuget.org 不解析，存放庫也是私有的） -->
+    <!-- The root README is also the package page, so it has no relative links into the repository (nuget.org does not resolve them, and the repository is private) -->
     <None Include="../../README.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="buildTransitive/Lyrascale.props" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="icon.png" Pack="true" PackagePath="/" Visible="false" />
     <None
       Include="$(NativeArtifacts)win-x64/lyrascale_native.dll"
       Pack="true"
@@ -59,25 +62,25 @@
       PackagePath="licenses/"
       Visible="false" />
   </ItemGroup>
-  <!-- CI 打包時要求四個平台的原生檔與授權文字都在，避免產出缺平台的套件 -->
+  <!-- When CI packs, require the native libraries for all four platforms and the license texts, so no package ships without a platform -->
   <Target
     Name="RequireNativeAssets"
     BeforeTargets="GenerateNuspec"
     Condition="'$(RequireNativeAssets)' == 'true'">
     <Error
       Condition="!Exists('$(NativeArtifacts)win-x64/lyrascale_native.dll')"
-      Text="缺少 win-x64 原生檔" />
+      Text="Missing the win-x64 native library" />
     <Error
       Condition="!Exists('$(NativeArtifacts)linux-x64/liblyrascale_native.so')"
-      Text="缺少 linux-x64 原生檔" />
+      Text="Missing the linux-x64 native library" />
     <Error
       Condition="!Exists('$(NativeArtifacts)linux-arm64/liblyrascale_native.so')"
-      Text="缺少 linux-arm64 原生檔" />
+      Text="Missing the linux-arm64 native library" />
     <Error
       Condition="!Exists('$(NativeArtifacts)osx-arm64/liblyrascale_native.dylib')"
-      Text="缺少 osx-arm64 原生檔" />
+      Text="Missing the osx-arm64 native library" />
     <Error
       Condition="!Exists('$(LicenseArtifacts)')"
-      Text="缺少 Go 相依套件授權文字（go-licenses save）" />
+      Text="Missing the license texts of the Go dependencies (go-licenses save)" />
   </Target>
 </Project>

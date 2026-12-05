@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 
-/// <summary>向原生程式庫註冊回呼，並把日誌分派給各節點</summary>
+/// <summary>Registers callbacks with the native library and dispatches logs to each node</summary>
 internal static class NativeRuntime
 {
     private static readonly ConcurrentDictionary<long, Channel<string>> s_logs = new();
@@ -16,9 +16,11 @@ internal static class NativeRuntime
         _ = s_initialized.Value;
     }
 
-    // 日誌由每個節點自己的背景工作依序投遞：委派不在 tsnet 的呼叫堆疊上執行，
-    // 回頭呼叫同一個節點或同步等待其他執行緒（例如 UI 執行緒上的 Dispose）都不會死結
-    // ponytail: 佇列滿了就丟棄新日誌；需要不丟日誌時再改成可設定的容量或背壓
+    // Each node's own background task delivers its logs in order: the delegate does not run on tsnet's
+    // call stack, so calling back into the same node or waiting synchronously on another thread (for
+    // example, Dispose on the UI thread) cannot deadlock
+    // ponytail: new log entries are dropped when the queue is full; switch to a configurable capacity or
+    // backpressure when logs must not be dropped
     public static void RegisterLog(long server, Action<string> log)
     {
         const int LOG_CAPACITY = 1024;
@@ -31,7 +33,7 @@ internal static class NativeRuntime
         s_logs[server] = channel;
         _ = Task.Run(delegate
         {
-            // 不取消：UnregisterLog 完成通道後，已排入的日誌仍要投遞完
+            // No cancellation: after UnregisterLog completes the channel, queued logs must still be delivered
             return PumpLogAsync(channel.Reader, log, CancellationToken.None);
         });
     }
@@ -58,7 +60,7 @@ internal static class NativeRuntime
             }
             catch (Exception)
             {
-                // 使用者 Log 委派的例外不能讓投遞停下
+                // An exception from the user's Log delegate must not stop the delivery
             }
         }
     }
@@ -67,10 +69,10 @@ internal static class NativeRuntime
     {
         if (!Environment.Is64BitProcess)
         {
-            throw new PlatformNotSupportedException("Lyrascale 只支援 64 位元處理序");
+            throw new PlatformNotSupportedException("Lyrascale supports only 64-bit processes");
         }
         var status = NativeMethods.SetCallbacks(&OnComplete, &OnLog);
-        NativeResult.ThrowIfFailed(status, "無法向原生程式庫註冊回呼", nameof(NativeRuntime), false);
+        NativeResult.ThrowIfFailed(status, "Cannot register callbacks with the native library", nameof(NativeRuntime), false);
         return true;
     }
 
@@ -79,7 +81,8 @@ internal static class NativeRuntime
     {
         if (GCHandle.FromIntPtr(state).Target is not NativeOperation operation)
         {
-            // 不是進行中的操作（原生端違反恰好回呼一次的約定）：例外穿過原生邊界會終止處理序，只能略過
+            // Not a pending operation (the native side broke the exactly-once callback contract): an
+            // exception crossing the native boundary would terminate the process, so ignore it
             return;
         }
         operation.Complete(status, value, Marshal.PtrToStringUTF8((nint)text));

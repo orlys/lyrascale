@@ -1,7 +1,7 @@
 namespace Lyrascale.IntegrationTests;
 
-/// <summary>載入 Go 執行階段之後，.NET 的 GC 與硬體例外仍要正常</summary>
-/// <remarks>出錯時整個測試處理序會崩潰</remarks>
+/// <summary>The .NET GC and hardware exceptions must keep working after the Go runtime loads</summary>
+/// <remarks>A failure crashes the whole test process</remarks>
 [Collection(TailnetCollection.Name)]
 public sealed class RuntimeTests
 {
@@ -12,7 +12,8 @@ public sealed class RuntimeTests
         _fixture = fixture;
     }
 
-    // GC 要中斷執行中的執行緒：純運算、配置記憶體、呼叫原生程式庫，以及生命週期很短的執行緒
+    // The GC must interrupt running threads: pure computation, memory allocation, native library calls, and
+    // very short-lived threads
     [Fact]
     public void Collect_WhileThreadsRun_Completes()
     {
@@ -51,7 +52,7 @@ public sealed class RuntimeTests
         });
     }
 
-    // 同一個執行緒交錯發生：其中一種例外處理完之後，不能影響另一種
+    // Interleaved on the same thread: handling one kind of exception must not affect the other
     [Fact]
     public void HardwareExceptions_OnSameThread_AreCaught()
     {
@@ -63,7 +64,7 @@ public sealed class RuntimeTests
         // Act
         for (var i = 0; i < 100; i++)
         {
-            // 呼叫原生程式庫前後，硬體例外的歸屬會切換
+            // Ownership of hardware exceptions switches before and after a native library call
             _fixture.First.GetIPAddresses();
             try
             {
@@ -87,8 +88,8 @@ public sealed class RuntimeTests
         Assert.Equal(200, caught);
     }
 
-    // GC 暫停執行緒的訊號不能落在備用堆疊上：.NET 處理 NullReferenceException 時，
-    // 那裡還有它要用的訊號框架
+    // The signal the GC uses to suspend threads must not land on the alternate stack: while .NET handles a
+    // NullReferenceException, a signal frame it still needs is there
     [Fact]
     public void NullReference_WhileCollecting_IsCaught()
     {
@@ -138,7 +139,8 @@ public sealed class RuntimeTests
         });
     }
 
-    // Go 程式碼的硬體錯誤要由 Go 變成 panic，不能交給 .NET：它會在 goroutine 的小堆疊上處理，弄壞別的 goroutine
+    // A hardware fault in Go code must become a panic in Go and must not go to .NET: .NET would handle it on
+    // the goroutine's small stack and corrupt other goroutines
     [Fact]
     public async Task NilDereference_InNativeCode_IsRecovered()
     {

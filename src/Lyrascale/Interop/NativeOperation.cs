@@ -5,12 +5,12 @@ using Lyrascale.Definitions;
 using System.Buffers;
 using System.Runtime.InteropServices;
 
-/// <summary>一個進行中的原生非同步操作，由原生完成回呼結束</summary>
+/// <summary>A pending native asynchronous operation, ended by the native completion callback</summary>
 /// <remarks>
-/// 固定住的緩衝區與指向自己的 GCHandle 只在完成回呼裡釋放，
-/// 所以操作進行中 Dispose 擁有者時，原生端仍能安全寫入緩衝區。
-/// ponytail: 每次操作配置一個 TaskCompletionSource 與一個 GCHandle；要追效能時改成從集區取用的
-/// IValueTaskSource
+/// The pinned buffer and the GCHandle that points to this object are released only in the completion callback,
+/// so the native side can still safely write to the buffer when the owner is disposed mid-operation.
+/// ponytail: each operation allocates one TaskCompletionSource and one GCHandle; when performance matters,
+/// switch to a pooled IValueTaskSource
 /// </remarks>
 internal sealed class NativeOperation
 {
@@ -31,20 +31,23 @@ internal sealed class NativeOperation
         _cancellationToken = cancellationToken;
     }
 
-    /// <summary>原生端隨完成結果帶回的文字（例如 WhoIs 的 JSON）</summary>
+    /// <summary>The text that the native side returns with the completion result (for example, WhoIs JSON)</summary>
     public string? Text { get; private set; }
 
-    /// <summary>啟動原生操作並等待完成回呼</summary>
+    /// <summary>Starts the native operation and waits for the completion callback</summary>
     /// <remarks>
-    /// 接手 <paramref name="pin"/>：不論成功、失敗或取消，都會解除固定。
-    /// 取消時要求原生端取消，等完成回呼才結束
+    /// Takes ownership of <paramref name="pin"/>: it is unpinned whether the operation succeeds, fails, or is
+    /// canceled. On cancellation, asks the native side to cancel and ends only after the completion callback
     /// </remarks>
-    /// <param name="start">呼叫原生非同步函式</param>
-    /// <param name="pin">原生端讀寫的緩衝區；沒有時為 <see langword="default"/></param>
-    /// <returns>原生端隨完成結果帶回的數值，例如讀到的位元組數或新連線的控制代碼</returns>
-    /// <exception cref="OperationCanceledException">已取消</exception>
-    /// <exception cref="ObjectDisposedException">擁有者已 Dispose</exception>
-    /// <exception cref="TailscaleException">原生操作失敗</exception>
+    /// <param name="start">Calls the native asynchronous function</param>
+    /// <param name="pin">The buffer the native side reads or writes; <see langword="default"/> when there is none</param>
+    /// <returns>
+    /// The value that the native side returns with the completion result, for example the number of bytes read or
+    /// the handle of a new connection
+    /// </returns>
+    /// <exception cref="OperationCanceledException">The operation was canceled</exception>
+    /// <exception cref="ObjectDisposedException">The owner has been disposed</exception>
+    /// <exception cref="TailscaleException">The native operation failed</exception>
     public async Task<long> RunAsync(StartFunction start, MemoryHandle pin = default)
     {
         _pin = pin;
@@ -58,7 +61,7 @@ internal sealed class NativeOperation
         return await _completion.Task.ConfigureAwait(false);
     }
 
-    /// <summary>由原生完成回呼呼叫，每個已啟動的操作恰好一次</summary>
+    /// <summary>Called by the native completion callback, exactly once for each started operation</summary>
     public void Complete(int status, long value, string? text)
     {
         Text = text;
@@ -68,7 +71,8 @@ internal sealed class NativeOperation
         }
         catch (Exception unpinException)
         {
-            // 使用者的 MemoryManager 可能在 Unpin 丟例外；例外逸出原生回呼會終止處理序
+            // A user's MemoryManager may throw from Unpin; an exception escaping the native callback
+            // would terminate the process
             _completion.TrySetException(unpinException);
             return;
         }
@@ -85,7 +89,8 @@ internal sealed class NativeOperation
             cancellationToken: _cancellationToken);
         if (exception is OperationCanceledException)
         {
-            // 原生端回報取消：以呼叫端的取消權杖結束，而不是包成一般的例外
+            // The native side reported cancellation: end with the caller's cancellation token instead of
+            // wrapping it in a general exception
             _completion.TrySetCanceled(_cancellationToken);
             return;
         }
@@ -98,7 +103,7 @@ internal sealed class NativeOperation
         var (status, operation, error) = Start(start);
         if (status != NativeAbi.Ok)
         {
-            // 原生端回傳失敗時不會回呼，資源在這裡釋放
+            // The native side does not call back when it returns a failure, so release the resources here
             Release();
             throw NativeResult.CreateException(
                 status,
@@ -119,7 +124,8 @@ internal sealed class NativeOperation
         }
         catch
         {
-            // 啟動前就丟出例外（例如控制代碼已釋放）：原生端不會回呼，資源在這裡釋放
+            // An exception was thrown before the start (for example, the handle was already released):
+            // the native side does not call back, so release the resources here
             Release();
             throw;
         }

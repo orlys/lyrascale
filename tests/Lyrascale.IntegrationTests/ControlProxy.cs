@@ -5,11 +5,11 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-/// <summary>本機的 HTTP proxy，只轉送到 control server</summary>
-/// <remarks>其他目標的要求一律斷線</remarks>
+/// <summary>A local HTTP proxy that forwards only to the control server</summary>
+/// <remarks>Requests for any other target are disconnected</remarks>
 internal sealed class ControlProxy : IDisposable
 {
-    // 保留的網域，解析不到：只有經過這個 proxy 才連得上 control
+    // A reserved domain that never resolves: control is reachable only through this proxy
     private const string CONTROL_HOST = "control.invalid";
 
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -40,7 +40,7 @@ internal sealed class ControlProxy : IDisposable
         }
     }
 
-    /// <summary>目前為止每條連線的第一行</summary>
+    /// <summary>The first line of every connection so far</summary>
     public IReadOnlyCollection<string> RequestLines
     {
         get
@@ -67,7 +67,7 @@ internal sealed class ControlProxy : IDisposable
             }
             catch (Exception) when (cancellationToken.IsCancellationRequested)
             {
-                // proxy 已關閉，接聽程式跟著關閉
+                // The proxy has been closed, and the listener was closed with it
                 return;
             }
             _ = ForwardAsync(client, cancellationToken);
@@ -79,37 +79,38 @@ internal sealed class ControlProxy : IDisposable
         try
         {
             using var _ = client;
-            // 讀完 request line 與標頭，記下第一行
+            // Read the request line and headers, and record the first line
             var downstream = client.GetStream();
             var header = await ReadHeaderAsync(downstream, cancellationToken);
             var requestLine = header.Split("\r\n", StringSplitOptions.None)[0];
             _requestLines.Enqueue(requestLine);
             if (!requestLine.Contains(CONTROL_HOST, StringComparison.Ordinal))
             {
-                // 目標不是 control：直接斷線，不該經過 proxy 的要求會在用戶端失敗
+                // The target is not control: disconnect, so a request that should not go through the proxy
+                // fails on the client
                 return;
             }
-            // 連到真正的 control server
+            // Connect to the real control server
             using var upstreamClient = new TcpClient();
             await upstreamClient.ConnectAsync(_control.Host, _control.Port, cancellationToken);
             var upstream = upstreamClient.GetStream();
-            // CONNECT 由 proxy 自己回應；一般的要求連同標頭轉給 control
+            // The proxy answers CONNECT itself; other requests are forwarded to control along with their headers
             var handshake = requestLine.StartsWith("CONNECT ", StringComparison.Ordinal)
                 ? downstream.WriteAsync("HTTP/1.1 200 OK\r\n\r\n"u8.ToArray(), cancellationToken)
                 : upstream.WriteAsync(Encoding.Latin1.GetBytes(header), cancellationToken);
             await handshake;
-            // 雙向轉送，任一方向結束就關閉兩端
+            // Forward in both directions, and close both ends when either direction ends
             await Task.WhenAny(
                 downstream.CopyToAsync(upstream, cancellationToken),
                 upstream.CopyToAsync(downstream, cancellationToken));
         }
         catch (Exception exception) when (exception is IOException or SocketException)
         {
-            // 任一端斷線就結束這條連線
+            // A disconnect at either end ends this connection
         }
         catch (OperationCanceledException)
         {
-            // proxy 已關閉
+            // The proxy has been closed
         }
     }
 

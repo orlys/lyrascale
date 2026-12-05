@@ -1,8 +1,10 @@
 namespace Lyrascale.Interop;
 
-/// <summary>啟動一個原生非同步操作</summary>
-/// <param name="state">完成回呼帶回的狀態，是指向 <see cref="NativeOperation"/> 的 GCHandle</param>
-/// <param name="operation">成功時寫入的操作控制代碼，用來取消</param>
-/// <param name="error">失敗時寫入的錯誤訊息</param>
-/// <returns>原生狀態碼</returns>
+/// <summary>Starts a native asynchronous operation</summary>
+/// <param name="state">
+/// The state that the completion callback passes back: a GCHandle that points to the <see cref="NativeOperation"/>
+/// </param>
+/// <param name="operation">The operation handle written on success, used for cancellation</param>
+/// <param name="error">The error message written on failure</param>
+/// <returns>The native status code</returns>
 internal delegate int StartFunction(nint state, out long operation, out nint error);

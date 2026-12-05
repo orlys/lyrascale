@@ -36,8 +36,8 @@ public sealed class UdpTests
         Assert.Equal(pair.First.LocalEndPoint, reply.RemoteEndPoint);
     }
 
-    // 空封包、一般大小，以及上限。IPv4 包含要分段的大小；IPv6 分段會被 tailscale 1.106.4 的
-    // 接收端丟棄，只測到不分段的上限
+    // An empty packet, a typical size, and the maximum. IPv4 includes sizes that need fragmentation; the
+    // receiver in tailscale 1.106.4 drops IPv6 fragments, so IPv6 is tested only up to the unfragmented maximum
     [Theory]
     [InlineData(AddressFamily.InterNetwork, 9103, new[] { 0, 1, 1000, 1001, 8192, 65507 })]
     [InlineData(AddressFamily.InterNetworkV6, 9113, new[] { 0, 1, 1000, 1001, 1232 })]
@@ -232,7 +232,7 @@ public sealed class UdpTests
                 datagram: BitConverter.GetBytes(value),
                 remoteEndPoint: pair.First.LocalEndPoint,
                 cancellationToken: timeout.Token);
-            // 讓取消落在封包到達前後的不同時間點
+            // Make the cancellation land at different points before and after the packet arrives
             Thread.SpinWait(random.Next(20_000));
             await cancel.CancelAsync();
             var result = default(UdpReceiveResult);
@@ -440,7 +440,7 @@ public sealed class UdpTests
         target?.Dispose();
 
         // Assert
-        Assert.True(alive, "節點在 UDP socket 還在使用時被回收");
+        Assert.True(alive, "The node was collected while the UDP socket was still in use");
     }
 
     private Task<UdpPair> CreatePairAsync(int port, CancellationToken cancellationToken)

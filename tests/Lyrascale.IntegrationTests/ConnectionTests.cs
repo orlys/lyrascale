@@ -74,7 +74,7 @@ public sealed class ConnectionTests
         await Task.WhenAll(echoing, writing, reading);
 
         // Assert
-        Assert.True(payload.AsSpan().SequenceEqual(received), "回傳的資料與送出的不同");
+        Assert.True(payload.AsSpan().SequenceEqual(received), "The returned data differs from the data sent");
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class ConnectionTests
         var canceled = await Record.ExceptionAsync(async delegate
         {
             var unexpected = await pair.Server.ReadAsync(buffer, cancel.Token);
-            Assert.Fail($"預期取消，卻讀到 {unexpected} 位元組");
+            Assert.Fail($"Expected cancellation, but read {unexpected} bytes");
         });
         await pair.Client.WriteAsync("ok"u8.ToArray(), timeout.Token);
         var read = await pair.Server.ReadAsync(buffer, timeout.Token);
@@ -156,7 +156,7 @@ public sealed class ConnectionTests
         // Assert
         Assert.True(
             condition: exception is ObjectDisposedException or IOException,
-            userMessage: $"預期 ObjectDisposedException 或 IOException，實際是 {exception}");
+            userMessage: $"Expected ObjectDisposedException or IOException, but got {exception}");
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public sealed class ConnectionTests
         target?.Dispose();
 
         // Assert
-        Assert.True(alive, "節點在連線還在使用時被回收");
+        Assert.True(alive, "The node was collected while the connection was still in use");
     }
 
     [Fact]
@@ -220,14 +220,14 @@ public sealed class ConnectionTests
 
         // Assert
         Assert.IsType<TailscaleException>(exception);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"連線失敗花了 {stopwatch.Elapsed}");
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"The failed connection took {stopwatch.Elapsed}");
     }
 
     [Fact]
     public async Task ConnectAsync_WhenCanceled_ThrowsOperationCanceledException()
     {
         // Arrange
-        // 沒有登入的節點，Dial 會一直等到登入完成或被取消
+        // On a node that is not logged in, Dial waits until login completes or the call is canceled
         await using var server = _fixture.CreateServer(
             hostname: "canceled-connect",
             controlUrl: new Uri("http://127.0.0.1:9"));
@@ -252,7 +252,7 @@ public sealed class ConnectionTests
         using var timeout = CreateTimeout();
         await using var pair = await ConnectedPair.CreateAsync(_fixture, 9013, timeout.Token);
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        // 對方不讀，資料超過緩衝區後寫入就會卡住
+        // The other side does not read, so the write blocks once the data exceeds the buffers
         var payload = new byte[64 * 1024 * 1024];
 
         // Act
@@ -318,7 +318,7 @@ public sealed class ConnectionTests
         var read = Record.Exception(delegate
         {
             var unexpected = pair.Client.Read(new byte[1]);
-            Assert.Fail($"預期 ObjectDisposedException，卻讀到 {unexpected} 位元組");
+            Assert.Fail($"Expected ObjectDisposedException, but read {unexpected} bytes");
         });
 
         // Assert
@@ -395,7 +395,7 @@ public sealed class ConnectionTests
             var read = await stream.ReadAsync(chunk, cancellationToken);
             if (read == 0)
             {
-                throw new EndOfStreamException("對方在資料傳完前關閉連線");
+                throw new EndOfStreamException("The other side closed the connection before all the data was transferred");
             }
             await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             remaining -= read;

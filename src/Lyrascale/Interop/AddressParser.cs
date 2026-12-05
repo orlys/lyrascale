@@ -3,7 +3,7 @@ namespace Lyrascale.Interop;
 using System.Globalization;
 using System.Net;
 
-/// <summary>原生層位址字串與 .NET 位址型別之間的轉換</summary>
+/// <summary>Conversions between native address strings and .NET address types</summary>
 internal static class AddressParser
 {
     public static IReadOnlyList<IPAddress> ParseIPAddresses(string text)
@@ -36,7 +36,7 @@ internal static class AddressParser
     {
         if (host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('['))
         {
-            // 沒有方括號的 IPv6 位址：補上，否則 host:port 無法分辨
+            // An IPv6 address without brackets: add them, otherwise host:port is ambiguous
             return string.Create(CultureInfo.InvariantCulture, $"[{host}]:{port}");
         }
         return string.Create(CultureInfo.InvariantCulture, $"{host}:{port}");

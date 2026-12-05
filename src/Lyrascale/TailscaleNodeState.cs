@@ -1,26 +1,32 @@
 namespace Lyrascale;
 
-/// <summary>節點目前的狀態</summary>
+/// <summary>The node's current state</summary>
 /// <remarks>
-/// 原生層把 tsnet 的狀態逐一對應到這些成員；數值跨越原生邊界，只能在尾端新增成員
+/// The native layer maps each tsnet state to one of these members; the values cross the native boundary, so new
+/// members can only be added at the end
 /// </remarks>
 public enum TailscaleNodeState
 {
-    /// <summary>節點還沒啟動</summary>
+    /// <summary>The node has not started yet</summary>
     NoState = 1,
 
-    /// <summary>需要登入；沒有 auth key 也沒有保存的狀態時，登入網址會寫到日誌</summary>
+    /// <summary>
+    /// Login is required; without an auth key or saved state, the login URL is written to the log
+    /// </summary>
     NeedsLogin = 2,
 
-    /// <summary>tailnet 開了裝置核准，等管理員核准這個節點</summary>
+    /// <summary>The tailnet has device approval turned on, and the node is waiting for an admin to approve it</summary>
     NeedsMachineAuth = 3,
 
-    /// <summary>已登入但沒有連線，例如 tailnet 要求 network flow log 而節點沒有上傳日誌</summary>
+    /// <summary>
+    /// Logged in but not connected, for example because the tailnet requires network flow logs and the node does
+    /// not upload logs
+    /// </summary>
     Stopped = 4,
 
-    /// <summary>已登入，正在連線</summary>
+    /// <summary>Logged in and connecting</summary>
     Starting = 5,
 
-    /// <summary>已連上 tailnet</summary>
+    /// <summary>Connected to the tailnet</summary>
     Running = 6,
 }

@@ -4,8 +4,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection.PortableExecutable;
 
-/// <summary>在預設設定的執行檔裡執行的測試</summary>
-/// <remarks>testhost 自帶資訊清單，測不到一般執行檔的行為</remarks>
+/// <summary>Tests that run inside an executable built with the default settings</summary>
+/// <remarks>testhost has its own manifest, so it cannot exercise the behavior of an ordinary executable</remarks>
 [Collection(TailnetCollection.Name)]
 public sealed class HostProcessTests
 {
@@ -69,14 +69,15 @@ public sealed class HostProcessTests
         {
             return line.Contains(_fixture.FirstAddress.ToString(), StringComparison.Ordinal);
         });
-        // 預設不上傳日誌，連嘗試都不該有
+        // Logs are not uploaded by default, so there should not even be an attempt
         Assert.DoesNotContain(proxy.RequestLines, static line =>
         {
             return line.Contains("log.tailscale.com", StringComparison.Ordinal);
         });
     }
 
-    // .NET 預設替 `.exe` 開啟 CET（硬體堆疊保護），Go 不支援：開著時每次啟動約有 3% 機率崩潰
+    // .NET turns on CET (hardware stack protection) for `.exe` files by default, and Go does not support it:
+    // with CET on, each start has about a 3% chance of crashing
     [PlatformFact("Windows")]
     public void Executable_WithPackageDefaults_HasCetDisabled()
     {
@@ -99,9 +100,10 @@ public sealed class HostProcessTests
         });
     }
 
-    // Linux：Go 執行階段改動過 .NET 的訊號處理。載入原生檔前註冊的處理常式不能留著 Go 加的
-    // SA_ONSTACK；訊號在執行緒跑 Go 程式碼時到達，處理序不能崩潰；Go 自己的執行緒、以及在 Go 的
-    // init 函式跑完前就進入 Go 的呼叫都要擋著它們
+    // Linux: the Go runtime changes .NET's signal handling. Handlers registered before the native library loads
+    // must not keep the SA_ONSTACK that Go adds; the process must not crash when a signal arrives while a thread
+    // runs Go code; and Go's own threads, as well as calls that enter Go before Go's init functions finish, must
+    // block those signals
     [PlatformFact("Linux")]
     public async Task Signals_AroundNativeCalls_AreHandled()
     {
@@ -154,12 +156,12 @@ public sealed class HostProcessTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        // 刻意不設 TS_NO_LOGS_NO_SUPPORT：程式庫預設就不上傳日誌，
-        // CreateHttpHandler_WithProxyEnvironment_ProxiesOnlyControl 驗證這一點
+        // Deliberately does not set TS_NO_LOGS_NO_SUPPORT: the library does not upload logs by default, and
+        // CreateHttpHandler_WithProxyEnvironment_ProxiesOnlyControl verifies that
         startInfo.Environment["HTTP_PROXY"] = proxy;
         startInfo.Environment["HTTPS_PROXY"] = proxy;
         using var process = Process.Start(startInfo) ??
-            throw new InvalidOperationException("無法啟動 host 處理序");
+            throw new InvalidOperationException("Cannot start the host process");
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -170,7 +172,8 @@ public sealed class HostProcessTests
         }
         finally
         {
-            // 逾時沒結束的處理序會鎖住輸出目錄的檔案；已結束時 Kill 沒有作用
+            // A process that has not exited by the timeout locks files in the output directory; Kill has no
+            // effect once it has exited
             process.Kill();
         }
     }

@@ -26,7 +26,7 @@ public sealed class WhoIsTests
 
         // Assert
         Assert.NotNull(identity);
-        // 測試用的 control 只給主機名；真正的 control 給 MagicDNS 完整名稱
+        // The test control server provides only the host name; a real one provides the full MagicDNS name
         Assert.Equal("second", identity.NodeName.Split(".", StringSplitOptions.None)[0]);
         Assert.Matches(@"^user-\d+@", identity.LoginName);
         Assert.Matches(@"^User \d+$", identity.DisplayName);

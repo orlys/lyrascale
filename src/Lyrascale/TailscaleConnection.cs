@@ -7,18 +7,20 @@ using System.Buffers;
 using System.Net;
 using System.Runtime.InteropServices;
 
-/// <summary>tailnet 上的一條 TCP 連線</summary>
+/// <summary>A TCP connection on the tailnet</summary>
 /// <remarks>
-/// 同時最多一個讀取與一個寫入。長度 0 的讀取直接回傳 0，不等待資料。
-/// 取消 <see cref="ReadAsync(Memory{byte}, CancellationToken)"/> 後連線仍可使用；
-/// 取消 <see cref="WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/> 會關閉連線，
-/// 因為無法確定已送出多少資料
+/// At most one read and one write can be in progress at a time. A zero-length read returns 0 immediately
+/// without waiting for data.
+/// The connection remains usable after a <see cref="ReadAsync(Memory{byte}, CancellationToken)"/> is canceled;
+/// canceling <see cref="WriteAsync(ReadOnlyMemory{byte}, CancellationToken)"/> closes the connection,
+/// because there is no way to know how much data was already sent
 /// </remarks>
 public sealed class TailscaleConnection : Stream
 {
     private readonly ConnectionHandle _handle;
     private readonly long _id;
-    // 讓節點在連線還在使用時不被回收，否則完成項會關掉節點
+    // Keeps the node from being collected while the connection is in use; otherwise its finalizer would
+    // shut the node down
     private readonly TailscaleServer _server;
     private volatile bool _disposed;
 
@@ -34,7 +36,8 @@ public sealed class TailscaleConnection : Stream
                 out var remote,
                 out var error) != NativeAbi.Ok)
         {
-            // 取不到位址：兩個端點維持 null，連線的錯誤留給之後的讀寫回報
+            // The addresses are unavailable: both endpoints stay null, and later reads and writes
+            // report the connection error
             NativeText.Take(error);
             return;
         }
@@ -42,10 +45,10 @@ public sealed class TailscaleConnection : Stream
         RemoteEndPoint = AddressParser.ParseEndPoint(NativeText.Take(remote));
     }
 
-    /// <summary>本端的 tailnet 位址與連接埠</summary>
+    /// <summary>The local tailnet address and port</summary>
     public IPEndPoint? LocalEndPoint { get; }
 
-    /// <summary>對方的 tailnet 位址與連接埠</summary>
+    /// <summary>The remote tailnet address and port</summary>
     public IPEndPoint? RemoteEndPoint { get; }
 
     /// <inheritdoc />
@@ -140,10 +143,10 @@ public sealed class TailscaleConnection : Stream
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (buffer.IsEmpty)
         {
-            // 長度 0 的讀取：不等待資料，直接回傳 0
+            // A zero-length read: return 0 immediately without waiting for data
             return 0;
         }
-        // 固定緩衝區到原生完成回呼為止，由 NativeOperation 在回呼裡解除固定
+        // Pin the buffer until the native completion callback; NativeOperation unpins it in the callback
         var pin = buffer.Pin();
         var length = buffer.Length;
         var operation = CreateOperation(cancellationToken);
@@ -159,7 +162,7 @@ public sealed class TailscaleConnection : Stream
         }
         catch (TailscaleException exception)
         {
-            // Stream 的讀寫錯誤以 IOException 回報
+            // Stream read and write errors are reported as IOException
             throw new IOException(exception.Message, exception);
         }
     }
@@ -205,10 +208,10 @@ public sealed class TailscaleConnection : Stream
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (buffer.IsEmpty)
         {
-            // 長度 0 的寫入：沒有資料要送
+            // A zero-length write: there is no data to send
             return;
         }
-        // 固定緩衝區到原生完成回呼為止，由 NativeOperation 在回呼裡解除固定
+        // Pin the buffer until the native completion callback; NativeOperation unpins it in the callback
         var pin = buffer.Pin();
         var length = buffer.Length;
         var operation = CreateOperation(cancellationToken);
@@ -223,7 +226,7 @@ public sealed class TailscaleConnection : Stream
         }
         catch (TailscaleException exception)
         {
-            // Stream 的讀寫錯誤以 IOException 回報
+            // Stream read and write errors are reported as IOException
             throw new IOException(exception.Message, exception);
         }
     }
@@ -259,7 +262,8 @@ public sealed class TailscaleConnection : Stream
         if (disposing && !_disposed)
         {
             _disposed = true;
-            // 直接關閉原生連線，讓阻塞中的同步 Read 傳回；SafeHandle 之後再關一次只會得到 InvalidHandle
+            // Close the native connection directly so a blocked synchronous Read returns; when the SafeHandle
+            // closes it again later, it only gets InvalidHandle
             NativeMethods.ConnectionClose((nint)_id);
             _handle.Dispose();
         }

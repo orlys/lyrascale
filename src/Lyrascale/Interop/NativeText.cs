@@ -2,7 +2,7 @@ namespace Lyrascale.Interop;
 
 using System.Runtime.InteropServices;
 
-/// <summary>讀取原生端配置的 UTF-8 字串並交還給原生端釋放</summary>
+/// <summary>Reads a UTF-8 string allocated by the native side and hands it back to the native side to free</summary>
 internal static class NativeText
 {
     public static string? Take(nint pointer)

@@ -7,14 +7,18 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-/// <summary>Linux：原生檔載入前後註冊的 .NET 訊號處理常式都要正常收到訊號</summary>
+/// <summary>
+/// Linux: .NET signal handlers registered both before and after the native library loads must still receive signals
+/// </summary>
 /// <remarks>
-/// 在原生檔載入之前與之後各註冊一個 .NET 的訊號處理常式，再對一條不停呼叫原生檔的執行緒狂送
-/// 訊號。印出四個數字，都要大於 0：處理常式收到的次數、擋著訊號的執行緒數、處理序第一次呼叫
-/// 原生檔時是否擋著訊號（要用測試版原生檔），以及載入前的處理常式是否沒有 SA_ONSTACK。
-/// 崩潰就是 <c>src/Lyrascale.Native/signal_linux.c</c> 沒處理好。
-/// 不對丟 NullReferenceException 的執行緒狂送訊號：AVX-512 的機器上，沒有 Go 的 .NET 也會
-/// 崩潰（dotnet/runtime#138394）
+/// Registers one .NET signal handler before the native library loads and one after, then floods a thread that keeps
+/// calling the native library with signals. Prints four numbers, all of which must be greater than 0: the number of
+/// signals the handlers received, the number of threads blocking the signals, whether the signals were blocked when
+/// the process first called the native library (requires the test build of the native library), and whether the
+/// handler registered before loading lacks SA_ONSTACK.
+/// A crash means <c>src/Lyrascale.Native/signal_linux.c</c> does not handle something correctly.
+/// Does not flood a thread that throws NullReferenceException with signals: on AVX-512 machines, .NET crashes even
+/// without Go (dotnet/runtime#138394)
 /// </remarks>
 [SupportedOSPlatform("linux")]
 internal static partial class Signals
@@ -27,15 +31,15 @@ internal static partial class Signals
     public static void Run(string stateDirectory)
     {
         var handled = default(int);
-        // Go 會替載入前就有的處理常式加上 SA_ONSTACK，
-        // NullReferenceException 處理中途到達的訊號會蓋掉訊號框架
+        // Go adds SA_ONSTACK to handlers that exist before it loads, so a signal that arrives in the middle of
+        // handling a NullReferenceException overwrites the signal frame
         using var before = PosixSignalRegistration.Create(
             signal: PosixSignal.SIGWINCH,
             handler: static delegate
             {
-                // 只要處理常式存在：測的是 Go 改過的旗標，不是訊號本身
+                // The handler only needs to exist: the test checks the flags Go changed, not the signal itself
             });
-        // 載入原生檔的這次呼叫在 Go 的 init 函式跑完之前就進入 Go
+        // This call, which loads the native library, enters Go before Go's init functions have finished
         var first = SignalBlocked(SIGWINCH);
         using var server = new TailscaleServer(new TailscaleServerOptions
         {
@@ -43,10 +47,11 @@ internal static partial class Signals
             Hostname = "signals",
         });
         var restored = (GetFlags(SIGWINCH) & SA_ONSTACK) == 0 ? 1 : 0;
-        // 載入後才註冊的沒有 SA_ONSTACK，執行緒跑 Go 程式碼時到達會落在 goroutine 的堆疊上
+        // A handler registered after loading has no SA_ONSTACK, so a signal that arrives while the thread runs
+        // Go code would land on the goroutine's stack
         using var after = PosixSignalRegistration.Create((PosixSignal)SIGUSR2, context =>
         {
-            // SIGUSR2 預設會結束處理序
+            // SIGUSR2 terminates the process by default
             context.Cancel = true;
             Interlocked.Increment(ref handled);
         });
@@ -62,14 +67,15 @@ internal static partial class Signals
         });
 
         worker.Start();
-        // 直接送給那條執行緒；送給整個處理序時，核心多半交給主執行緒
+        // Send directly to that thread; when a signal is sent to the whole process, the kernel usually delivers
+        // it to the main thread
         var process = Environment.ProcessId;
         while (worker.IsAlive)
         {
             SendSignal(process, Volatile.Read(ref target), SIGUSR2);
             Thread.SpinWait(200);
         }
-        // 工作停了，只剩 Go 自己的執行緒擋著 .NET 的訊號
+        // The worker has stopped, so only Go's own threads still block the .NET signals
         var blocking = Directory
             .GetDirectories("/proc/self/task")
             .Count(static task => BlocksSignal(task, SIGUSR2));
@@ -79,7 +85,7 @@ internal static partial class Signals
         Console.Write(report);
     }
 
-    // SigBlk 的第 n 個位元是訊號 n + 1
+    // Bit n of SigBlk is signal n + 1
     private static bool BlocksSignal(string task, int signal)
     {
         try
@@ -95,12 +101,12 @@ internal static partial class Signals
         }
         catch (IOException)
         {
-            // 執行緒已經結束，讀不到它的 status
+            // The thread has already exited, so its status cannot be read
             return false;
         }
     }
 
-    // glibc 的 struct sigaction：處理常式、128 位元組的遮罩、旗標
+    // glibc's struct sigaction: the handler, a 128-byte mask, and the flags
     private static unsafe int GetFlags(int signal)
     {
         var action = stackalloc byte[256];

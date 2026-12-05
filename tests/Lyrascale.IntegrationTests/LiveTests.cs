@@ -3,8 +3,8 @@ namespace Lyrascale.IntegrationTests;
 using System.Globalization;
 using System.Net;
 
-/// <summary>連上真實 tailnet 的測試</summary>
-/// <remarks>只建立一個 ephemeral 節點，不連任何其他節點</remarks>
+/// <summary>Tests that connect to a real tailnet</summary>
+/// <remarks>Creates only one ephemeral node and does not connect to any other node</remarks>
 [Collection(TailnetCollection.Name)]
 public sealed class LiveTests
 {
@@ -39,12 +39,12 @@ public sealed class LiveTests
             await server.UpAsync(timeout.Token);
             addresses = server.GetIPAddresses();
             state = await server.GetStateAsync(timeout.Token);
-            // 只查自己的位址：WhoIs 查的是本機的網路地圖，不連其他節點
+            // Look up only our own address: WhoIs queries the local network map and does not connect to other nodes
             self = await server.WhoIsAsync(addresses[0], timeout.Token);
         }
         finally
         {
-            // 目錄裡有節點的私密金鑰
+            // The directory holds the node's private key
             TailnetFixture.DeleteDirectory(directory);
         }
 

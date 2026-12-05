@@ -22,7 +22,7 @@ public sealed class NativeOperationTests
         var running = operation.RunAsync(StartSucceeds, memory.Pin());
 
         // Act
-        // 正式執行時由原生回呼呼叫，例外逸出會終止整個處理序
+        // In production this is called from the native callback, where an escaping exception terminates the process
         var escaped = Record.Exception(delegate
         {
             operation.Complete(NativeAbi.Ok, 1, null);

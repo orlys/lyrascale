@@ -4,9 +4,10 @@ using Lyrascale.Definitions;
 
 using System.Runtime.InteropServices;
 
-/// <summary>原生程式庫 <c>lyrascale_native</c> 的進入點</summary>
+/// <summary>Entry points of the native library <c>lyrascale_native</c></summary>
 /// <remarks>
-/// 只在狀態碼為 <see cref="NativeAbi.Ok"/> 時讀取 out 參數；失敗時原生端只寫入 <c>error</c>
+/// Out parameters are read only when the status code is <see cref="NativeAbi.Ok"/>; on failure the native
+/// side writes only <c>error</c>
 /// </remarks>
 internal static unsafe partial class NativeMethods
 {

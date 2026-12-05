@@ -4,16 +4,18 @@ using Lyrascale.Definitions;
 
 using System.Runtime.InteropServices;
 
-/// <summary>測試版原生檔才有的匯出：處理序內 control server 與控制代碼計數</summary>
+/// <summary>
+/// Exports that only the test build of the native library has: the in-process control server and handle counts
+/// </summary>
 internal static partial class TestControl
 {
     public static Uri Start()
     {
         if (ControlStart(out var url, out var error) != NativeAbi.Ok)
         {
-            throw new InvalidOperationException($"啟動測試用 control server 失敗：{Take(error)}");
+            throw new InvalidOperationException($"Failed to start the test control server: {Take(error)}");
         }
-        var address = Take(url) ?? throw new InvalidOperationException("control server 沒有回傳網址");
+        var address = Take(url) ?? throw new InvalidOperationException("The control server did not return a URL");
         return new Uri(address);
     }
 
@@ -40,30 +42,30 @@ internal static partial class TestControl
         };
     }
 
-    /// <summary>在 Go 程式碼裡解參考 nil</summary>
+    /// <summary>Dereferences nil in Go code</summary>
     public static int DereferenceNil()
     {
         return NilDereference();
     }
 
-    /// <summary>原生檔連結的 tailscale.com 版本</summary>
+    /// <summary>The tailscale.com version that the native library links</summary>
     public static string TailscaleVersion()
     {
         if (TailscaleVersionCore(out var version) != NativeAbi.Ok)
         {
-            throw new InvalidOperationException("原生檔沒有回傳 tailscale.com 的版本");
+            throw new InvalidOperationException("The native library did not return the tailscale.com version");
         }
-        return Take(version) ?? throw new InvalidOperationException("原生檔沒有回傳 tailscale.com 的版本");
+        return Take(version) ?? throw new InvalidOperationException("The native library did not return the tailscale.com version");
     }
 
-    /// <summary>主機名稱為 <paramref name="hostname"/> 的節點目前使用的狀態目錄</summary>
+    /// <summary>The state directory currently used by the node whose host name is <paramref name="hostname"/></summary>
     public static string ServerDirectory(string hostname)
     {
         if (ServerDirectoryCore(hostname, out var directory) != NativeAbi.Ok)
         {
-            throw new InvalidOperationException($"找不到主機名稱為 {hostname} 的節點");
+            throw new InvalidOperationException($"Cannot find a node with the host name {hostname}");
         }
-        return Take(directory) ?? throw new InvalidOperationException("原生檔沒有回傳狀態目錄");
+        return Take(directory) ?? throw new InvalidOperationException("The native library did not return the state directory");
     }
 
     private static string? Take(nint pointer)
