@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /></p>
+
 # Lyrascale
 
 > **非官方套件。** 把 Tailscale 節點（tsnet）內嵌進 .NET 處理序的程式庫，與 Tailscale Inc. 無關，
@@ -78,8 +80,10 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
   `HTTPS_PROXY`。
 - **HttpClient 的 proxy。** `CreateHttpHandler` 建立的處理常式不使用系統或環境變數設定的 proxy。
   要經由 tailnet 上的 proxy，請設定處理常式的 `Proxy`，並把 `UseProxy` 設為 `true`。
-- **tailnet 以外的目的地。** `CreateHttpHandler` 建立的處理常式不限制只連 tailnet。MagicDNS 不認得的
-  名稱改用本機的 DNS 設定解析；目的地不是 tailnet 上的節點時，連線直接從本機網路出去，不經 tailnet。
+- **tailnet 以外的目的地。** `CreateHttpHandler` 建立的處理常式不限制只連 tailnet。名稱依 tailnet 的
+  DNS 設定解析（MagicDNS、搜尋網域、split DNS、全域 DNS 伺服器），設定沒有涵蓋的名稱改用本機的 DNS
+  解析器。目的地不在 tailnet 的路由內（不是 tailnet 上的節點，也不在節點接受的子網路路由裡）時，
+  連線直接從本機網路出去，不經 tailnet；tsnet 只有在 Windows 上預設接受子網路路由。
   處理常式不使用系統與環境變數的 proxy，所以這類請求也會略過本地網路要求的 proxy。解析不到的名稱
   丟出 `HttpRequestException`，內層是 `TailscaleException`。連一般網站請另外用普通的 `HttpClient`。
 - **Linux 的訊號。** Microsoft 不支援在 .NET 處理序裡執行 Go 執行階段

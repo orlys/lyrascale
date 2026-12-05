@@ -27,11 +27,11 @@
     <InternalsVisibleTo Include="Lyrascale.IntegrationTests.Host" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The root README is also the package page, so it has no relative links into the repository (nuget.org does not resolve them, and the repository is private) -->
-    <None Include="../../README.md" Pack="true" PackagePath="/" Visible="false" />
+    <!-- The root README is also the package page, so it has no relative links into the repository (nuget.org does not resolve them, and the repository is private); WritePackageReadme writes the packed copy -->
+    <None Include="$(IntermediateOutputPath)package/README.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="../../assets/icon.png" Pack="true" PackagePath="/" Visible="false" />
     <None Include="buildTransitive/Lyrascale.props" Pack="true" PackagePath="buildTransitive/" />
-    <None Include="icon.png" Pack="true" PackagePath="/" Visible="false" />
     <None
       Include="$(NativeArtifacts)win-x64/lyrascale_native.dll"
       Pack="true"
@@ -82,5 +82,13 @@
     <Error
       Condition="!Exists('$(LicenseArtifacts)')"
       Text="Missing the license texts of the Go dependencies (go-licenses save)" />
+  </Target>
+  <!-- nuget.org cannot load the README's relative icon image and shows PackageIcon on the package page anyway, so the packed README leaves out the lines that show assets/icon.png -->
+  <Target Name="WritePackageReadme" BeforeTargets="GenerateNuspec">
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)package/README.md"
+      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*assets/icon\.png.*\r?\n', ''))))"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
   </Target>
 </Project>

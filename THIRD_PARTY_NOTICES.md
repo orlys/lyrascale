@@ -42,7 +42,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-The package icon (`icon.png`) is "lyra" by Ahmad Arzaha from Noun Project
+The icon (`assets/icon.png`, packed as `icon.png`) is "lyra" by Ahmad Arzaha from Noun Project
 (https://thenounproject.com/icon/lyra-3977270/), licensed under CC BY 3.0
 (https://creativecommons.org/licenses/by/3.0/). It was cropped, resized and placed on a white
 rounded background.

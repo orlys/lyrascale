@@ -38,6 +38,7 @@
 | 真實 tailnet 的 UDP | 2026-11-24 在 win-x64（tsnet 1.104.1）：同一台機器的兩個 ephemeral 節點互傳，走直連。IPv4 0–65507 位元組內容一致；IPv6 1200 以下一致，1280 以上收不到。各 200 次來回沒有遺失。第一個 IPv4 資料包等了 5 秒、送 6 次才通 |
 | UDP 不外流 | 2026-11-24 在 win-x64 實測：用 tailnet 的 UDP 通訊端送到 127.0.0.1、區網 IP、本機真實 Tailscale IP 都收不到；對照組收得到 |
 | HttpClient 與 proxy | 四個平台都有測試：HTTP、HTTPS、獨立的預設執行檔、系統 proxy 不影響連線、經由 tailnet 上的 proxy、control 走 `HTTP_PROXY` |
+| HttpClient 連 tailnet 以外 | 2026-12-06：`CreateHttpHandler` 的處理常式不限制目的地。連本機 `127.0.0.1` 與 `localhost` 的 HTTP 伺服器都成功，伺服器看到的來源是 loopback，代表連線直接從本機網路出去，不經 tailnet（`HttpOutsideTailnetTests` 在四個平台通過）。名稱解析在 Go 端，不經 .NET 的 `Dns`：testcontrol 沒有 DNS 設定，`localhost` 退回本機的 resolver 解析；對等節點的名稱（`first`）由 MagicDNS 解析。解析不到的名稱約 20 ms 就丟 `HttpRequestException`，內層 `TailscaleException`（`Failed`，訊息如 `lookup <名稱>.: no such host`；有點的名稱當成絕對名稱，所以結尾多一個點），不會卡住。`https://www.google.com/` 在 win-x64 回 200（約 0.3 秒，手動設 `LYRASCALE_INTERNET_TESTS` 才跑）。對照 tsnet 1.106.4 原始碼：名稱經 `Server.LookupIP`，依 tailnet 的 DNS 設定（MagicDNS、搜尋網域、split DNS、全域 DNS 伺服器）解析，設定沒涵蓋時退回本機 resolver；位址屬於對等節點或節點接受的子網路路由（`PeerForIP`）時走 netstack，否則走 `SystemDial`。tsnet 只在 Windows 上預設接受子網路路由（`DefaultRouteAll`），本套件沒有開關 |
 | glibc | CI 成品：linux-x64 需要 2.3.2、linux-arm64 需要 2.17，在 glibc 2.28 的容器裡載入成功 |
 | Orikago 建置 | Orikago 的 publish 產物與直接 `go build` 逐位元組相同（osx-arm64、linux-x64、linux-arm64）。Orikago 的 `GoBuildCommand` 包一個在 almalinux 8 容器裡執行 go build 的指令碼，產物與 `build-linux.sh` 逐位元組相同 |
 | Visual Studio | VS 18.11.3：MSBuild 與 `devenv /Rebuild` 都建得出 goproj |

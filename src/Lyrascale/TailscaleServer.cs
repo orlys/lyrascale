@@ -262,10 +262,12 @@ public sealed class TailscaleServer : IDisposable, IAsyncDisposable
     /// connections. The handler does not use proxies configured by the system or by environment variables; to go
     /// through a proxy on the tailnet, set <see cref="SocketsHttpHandler.Proxy"/> and set
     /// <see cref="SocketsHttpHandler.UseProxy"/> to <see langword="true"/>.
-    /// Requests are not limited to the tailnet. A name that MagicDNS does not know is resolved with the host's DNS
-    /// settings, and a connection to an address that is not a tailnet peer leaves directly through the host's
-    /// network, not through the tailnet; because the handler ignores system and environment proxies, such a request
-    /// also skips any proxy the local network requires. A name that does not resolve fails with an
+    /// Requests are not limited to the tailnet. Names are resolved with the tailnet's DNS configuration (MagicDNS,
+    /// search domains, split DNS, and global resolvers), and a name that the configuration does not cover falls back
+    /// to the host's resolver. A connection to an address that the tailnet does not route, that is, neither a peer
+    /// nor inside a subnet route the node accepts, leaves directly through the host's network; because the handler
+    /// ignores system and environment proxies, such a request also skips any proxy the local network requires. tsnet
+    /// accepts subnet routes by default on Windows only. A name that does not resolve fails with an
     /// <see cref="HttpRequestException"/> whose inner exception is a <see cref="TailscaleException"/>. Use a regular
     /// <see cref="HttpClient"/> for ordinary websites
     /// </remarks>

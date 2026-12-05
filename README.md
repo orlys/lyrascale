@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /></p>
+
 # Lyrascale
 
 > **Unofficial.** .NET bindings that embed a Tailscale node (tsnet) in-process. Not affiliated
@@ -87,12 +89,14 @@ instead, as long as the server outlives the client.
   proxies. To go through a proxy on the tailnet, set the handler's `Proxy` and set `UseProxy`
   to `true`.
 - **Destinations outside the tailnet.** Handlers from `CreateHttpHandler` do not limit requests
-  to the tailnet. A name that MagicDNS does not know is resolved with the host's DNS settings,
-  and a connection to an address that is not a tailnet peer leaves directly through the host's
-  network, not through the tailnet. Because the handler ignores system and environment proxies,
-  such a request also skips any proxy the local network requires. A name that does not resolve
-  fails with `HttpRequestException`, whose inner exception is a `TailscaleException`. Use a
-  regular `HttpClient` for ordinary websites.
+  to the tailnet. Names are resolved with the tailnet's DNS configuration (MagicDNS, search
+  domains, split DNS, and global resolvers), and a name that the configuration does not cover
+  falls back to the host's resolver. A connection to an address that the tailnet does not route,
+  that is, neither a peer nor inside a subnet route the node accepts, leaves directly through the
+  host's network (tsnet accepts subnet routes by default on Windows only). Because the handler
+  ignores system and environment proxies, such a request also skips any proxy the local network
+  requires. A name that does not resolve fails with `HttpRequestException`, whose inner
+  exception is a `TailscaleException`. Use a regular `HttpClient` for ordinary websites.
 - **Signals on Linux.** Microsoft does not support hosting the Go runtime in a .NET process
   (<https://learn.microsoft.com/dotnet/standard/native-interop/abi-support#golang>). The Go
   runtime interferes with the signals .NET uses for garbage collection and hardware

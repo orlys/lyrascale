@@ -21,6 +21,7 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `tests/Lyrascale.UnitTests/` | 不碰 IO、網路與原生檔的單元測試 |
 | `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試，以及 live 測試 |
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
+| `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `THIRD_PARTY_NOTICES.md`） |
 | `.github/workflows/ci.yml` | main 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org |
 | `.gitlab-ci.yml` | 推送到自架的 GitLab 時（分支、main 與標記都會跑），在自己的 runner 上測試四個平台 |
 
@@ -159,18 +160,3 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
 4. 公開 API 呼叫它；失敗一律交給 `NativeResult`。
 5. 整合測試涵蓋成功、取消與 Dispose 三條路徑。
 6. `dotnet test`、`dotnet format --verify-no-changes`、`go vet` 都通過。
-
-## 使用方式
-
-```csharp
-await using TailscaleServer server = new(new TailscaleServerOptions
-{
-    StateDirectory = stateDirectory,
-    Hostname = "myapp",
-    AuthKey = authKey,
-    Ephemeral = true,
-});
-await server.UpAsync(cancellationToken);
-using HttpClient http = new(server.CreateHttpHandler());
-string body = await http.GetStringAsync("http://other-machine:8080/", cancellationToken);
-```

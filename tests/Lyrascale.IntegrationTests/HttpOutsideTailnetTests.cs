@@ -3,7 +3,9 @@ namespace Lyrascale.IntegrationTests;
 using System.Net;
 using System.Net.Sockets;
 
-/// <summary>What handlers from <see cref="TailscaleServer.CreateHttpHandler"/> do with destinations outside the tailnet</summary>
+/// <summary>
+/// What handlers from <see cref="TailscaleServer.CreateHttpHandler"/> do with destinations outside the tailnet
+/// </summary>
 [Collection(TailnetCollection.Name)]
 public sealed class HttpOutsideTailnetTests
 {
@@ -16,7 +18,7 @@ public sealed class HttpOutsideTailnetTests
         _fixture = fixture;
     }
 
-    // localhost is unknown to MagicDNS, so tsnet hands it to the system resolver
+    // The test control server sets no DNS configuration, so tsnet resolves localhost with the host's resolver
     [Theory]
     [InlineData("127.0.0.1")]
     [InlineData("localhost")]
