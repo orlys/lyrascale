@@ -134,5 +134,5 @@ control server，不會碰真實的 tailnet。
 BSD-3-Clause。原生二進位內含 `tailscale.com` 與其他 Go 模組，詳見 `THIRD_PARTY_NOTICES.md` 與套件裡的
 `licenses/` 資料夾。
 
-套件圖示是 Noun Project 上 Ahmad Arzaha 的 [lyra](https://thenounproject.com/icon/lyra-3977270/)
+圖示是 Noun Project 上 Ahmad Arzaha 的 [lyra](https://thenounproject.com/icon/lyra-3977270/)
 （[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），經裁切、縮放並加上白色圓角背景。
