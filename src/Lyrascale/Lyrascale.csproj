@@ -3,7 +3,7 @@
     <PackageId>Lyrascale</PackageId>
     <!-- The version is the tailscale version plus a fourth number: each tailscale version starts at .1, the number increments when the same tailscale version is released again, and it resets to .1 when tailscale is upgraded -->
     <TailscaleVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Lyrascale.Native/go.mod')), '(?&lt;=tailscale.com v)[-.0-9A-Za-z]+'))</TailscaleVersion>
-    <Version>$(TailscaleVersion).2</Version>
+    <Version>$(TailscaleVersion).3</Version>
     <Description>
       Unofficial .NET bindings that embed a Tailscale node (tsnet) in-process.
       Not affiliated with or endorsed by Tailscale Inc.
