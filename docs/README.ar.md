@@ -4,7 +4,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/Lyrascale)](https://www.nuget.org/packages/Lyrascale)
 
-[English](../README.md) · [简体中文](README.zh-CN.md) · [正體中文](README.zh-TW.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · **العربية** · [Français](README.fr.md) · [বাংলা](README.bn.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md)
+[English](../README.md) · [中文](README.zh-TW.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · **العربية** · [Français](README.fr.md) · [বাংলা](README.bn.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md)
 
 *هذه الصفحة مترجمة من [ملف README الإنجليزي](../README.md)، وعند وجود اختلاف بين النسختين تُعتمد النسخة الإنجليزية.*
 

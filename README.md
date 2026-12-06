@@ -4,7 +4,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/Lyrascale)](https://www.nuget.org/packages/Lyrascale)
 
-**English** · [简体中文](docs/README.zh-CN.md) · [正體中文](docs/README.zh-TW.md) · [हिन्दी](docs/README.hi.md) · [Español](docs/README.es.md) · [العربية](docs/README.ar.md) · [Français](docs/README.fr.md) · [বাংলা](docs/README.bn.md) · [Português](docs/README.pt-BR.md) · [Русский](docs/README.ru.md) · [Bahasa Indonesia](docs/README.id.md)
+**English** · [中文](docs/README.zh-TW.md) · [हिन्दी](docs/README.hi.md) · [Español](docs/README.es.md) · [العربية](docs/README.ar.md) · [Français](docs/README.fr.md) · [বাংলা](docs/README.bn.md) · [Português](docs/README.pt-BR.md) · [Русский](docs/README.ru.md) · [Bahasa Indonesia](docs/README.id.md)
 
 > **Unofficial.** .NET bindings that embed a Tailscale node (tsnet) in-process. Not affiliated
 > with or endorsed by Tailscale Inc. "Tailscale" is a registered trademark of Tailscale Inc.

@@ -99,7 +99,8 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
   一律用美式英文，因為 XML 文件會隨套件出現在使用者的 IntelliSense 裡。Markdown 文件不在此限：
   `AGENTS.md` 用正體中文，`README.md`、`docs/SECURITY.md` 與 `docs/THIRD_PARTY_NOTICES.md` 用英文。
 - **README 與譯本。** `README.md` 是正本，`docs/README.<語言>.md` 是使用人口前 10 大語言的譯本
-  （Ethnologue 2025 的總使用人口；華語分簡體與正體兩份），各自開頭的語言列互相連結。改 `README.md` 時
+  （Ethnologue 2025 的總使用人口；中文只有正體字的 `README.zh-TW.md`，語言列標為「中文」），
+  各自開頭的語言列互相連結。改 `README.md` 時
   同一個認可更新全部譯本：結構逐段對應，程式碼區塊、行內程式碼、網址與數字照抄。根目錄的 README 同時是
   nuget.org 的套件頁，nuget.org 不解析相對連結：打包時 `WritePackageReadme` 刪掉圖示、徽章與語言列
   那幾行，其他行不能有相對連結。
