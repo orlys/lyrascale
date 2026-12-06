@@ -21,7 +21,8 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `tests/Lyrascale.UnitTests/` | 不碰 IO、網路與原生檔的單元測試 |
 | `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試，以及 live 測試 |
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
-| `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `THIRD_PARTY_NOTICES.md`） |
+| `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `docs/THIRD_PARTY_NOTICES.md`） |
+| `docs/` | README 的譯本（`README.<語言>.md`）、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（打包時放在套件根目錄）。`README.md`、`LICENSE.md`、`AGENTS.md` 留在根目錄：GitHub 首頁與授權偵測、代理程式都從根目錄讀 |
 | `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 dump（WER 與 createdump）與 blame 的測試順序 |
 | `.gitlab-ci.yml` | 推送到自架的 GitLab 時（分支、main 與標記都會跑），在自己的 runner 上測試四個平台 |
 
@@ -96,7 +97,12 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
 
 - **rules 041、046 的例外。** 程式碼與設定檔裡的文字（XML 文件、註解、例外訊息、CI 的步驟名稱與訊息）
   一律用美式英文，因為 XML 文件會隨套件出現在使用者的 IntelliSense 裡。Markdown 文件不在此限：
-  `README.zh-TW.md`、`AGENTS.md` 用繁體中文，`README.md`、`SECURITY.md` 與 `THIRD_PARTY_NOTICES.md` 用英文。
+  `AGENTS.md` 用正體中文，`README.md`、`docs/SECURITY.md` 與 `docs/THIRD_PARTY_NOTICES.md` 用英文。
+- **README 與譯本。** `README.md` 是正本，`docs/README.<語言>.md` 是使用人口前 10 大語言的譯本
+  （Ethnologue 2025 的總使用人口；華語分簡體與正體兩份），各自開頭的語言列互相連結。改 `README.md` 時
+  同一個認可更新全部譯本：結構逐段對應，程式碼區塊、行內程式碼、網址與數字照抄。根目錄的 README 同時是
+  nuget.org 的套件頁，nuget.org 不解析相對連結：打包時 `WritePackageReadme` 刪掉圖示、徽章與語言列
+  那幾行，其他行不能有相對連結。
 
 - **rules 090 的例外。** rules 090 預設把第二種語言隔離成獨立處理序並以 gRPC 溝通。
   本專案的目的就是把節點內嵌進同一個處理序，而 tsnet 只有 Go 版本、且需要持續跟上游同步，
