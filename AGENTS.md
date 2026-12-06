@@ -22,7 +22,7 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試，以及 live 測試 |
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
 | `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `THIRD_PARTY_NOTICES.md`） |
-| `.github/workflows/ci.yml` | main 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org |
+| `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 WER 的完整 dump 與 blame 的測試順序 |
 | `.gitlab-ci.yml` | 推送到自架的 GitLab 時（分支、main 與標記都會跑），在自己的 runner 上測試四個平台 |
 
 ## 指令
@@ -59,7 +59,7 @@ Linux 的產品版改用 `sh src/Lyrascale.Native/build-linux.sh <rid>`（需要
 推送 `v<版本>` 標記時，`ci.yml` 跑完四個平台的測試與打包，再發佈到 nuget.org。
 標記要與套件版本相同（例如 `v1.104.7`），不同就失敗。用 Trusted Publishing，存放庫裡不存金鑰；
 nuget.org 的政策是 owner `orlys`、repository `lyrascale`、workflow file `ci.yml`。
-存放庫是私有的，政策建立後只暫時生效 7 天，要在期限內發佈第一版（過期可在 nuget.org 重新啟用）。
+存放庫是公開的。政策綁定 GitHub 存放庫的 ID，存放庫刪除重建後要在 nuget.org 重建政策。
 發佈無法撤回，推送標記前先問使用者。main 與手動觸發只產出 `.nupkg` 成品（保留 7 天）；
 手動觸發勾選 `unlist` 時不建置，只下架舊版本（見下）。
 

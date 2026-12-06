@@ -18,6 +18,8 @@
     <DebugType>embedded</DebugType>
     <!-- Generated code (LibraryImport, AssemblyInfo) is not in git, so embed it in the PDB to make Source Link complete -->
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <!-- The package page links to the public repository, the same one that Source Link points at -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <NativeArtifacts>$(MSBuildThisFileDirectory)../../artifacts/native/</NativeArtifacts>
     <LicenseArtifacts>$(MSBuildThisFileDirectory)../../artifacts/licenses/</LicenseArtifacts>
   </PropertyGroup>
@@ -27,7 +29,7 @@
     <InternalsVisibleTo Include="Lyrascale.IntegrationTests.Host" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The root README is also the package page, so it has no relative links into the repository (nuget.org does not resolve them, and the repository is private); WritePackageReadme writes the packed copy -->
+    <!-- The root README is also the package page, so it has no relative links into the repository (nuget.org does not resolve them); WritePackageReadme writes the packed copy -->
     <None Include="$(IntermediateOutputPath)package/README.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../assets/icon.png" Pack="true" PackagePath="/" Visible="false" />

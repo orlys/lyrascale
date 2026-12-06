@@ -6,7 +6,7 @@
 ## 現況
 
 - 把 Tailscale 節點（Go 的 `tailscale.com/tsnet` v1.106.4）內嵌進 .NET 10 處理序的 SDK，套件 ID `Lyrascale`。
-  非官方套件，與 Tailscale Inc. 無關。存放庫 `github.com/orlys/lyrascale`（私有），分支 `main`。
+  非官方套件，與 Tailscale Inc. 無關。存放庫 `github.com/orlys/lyrascale`（公開），分支 `main`。
 - nuget.org 上只列出 1.106.4.1；1.104.7、1.104.7.1 已 unlist。
 - git 歷史在 2026-12-06 壓成單一 commit，已發佈套件的 nuspec 記的 commit 不在存放庫裡。
 - 公開 API：`TailscaleServer`（`UpAsync`、`GetIPAddresses`、`GetStateAsync`、`WhoIsAsync`、
@@ -24,8 +24,8 @@
 - **狀態目錄。** 沒設 `StateDirectory` 的非 ephemeral 節點用 `LocalApplicationData/lyrascale/<小寫主機名稱>`。
   不用 `os.UserConfigDir()`：它在 Windows 是 Roaming，網域的漫遊設定檔會把私鑰同步到別台機器。
   從 1.104.7.1 升級的節點會變成新身分，不自動遷移；要沿用就把 `StateDirectory` 設成舊的 `tsnet-<主機名稱>`。
-- **CI。** GitHub Actions 只在 main、`v*` 標記或手動觸發時執行：2026-11 的免費額度被除錯分支用完過，
-  所以分支改到自架的 GitLab 測。
+- **CI。** GitHub Actions 只在 main、送往 main 的 PR、`v*` 標記或手動觸發時執行；其他分支在自架的
+  GitLab 測（存放庫還是私有時，2026-11 的免費額度被除錯分支用完過）。
 - **授權。** 本專案 BSD-3-Clause（`LICENSE.md`）。`THIRD_PARTY_NOTICES.md` 保留上游 libtailscale 的授權文字。
   套件的 `licenses/` 收的是四個平台連結的全部 Go 模組授權，用 go-licenses 逐平台收集後合併。
 
