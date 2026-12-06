@@ -85,11 +85,11 @@
       Condition="!Exists('$(LicenseArtifacts)')"
       Text="Missing the license texts of the Go dependencies (go-licenses save)" />
   </Target>
-  <!-- nuget.org cannot load the README's relative icon image and shows PackageIcon on the package page anyway, so the packed README leaves out the lines that show assets/icon.png -->
+  <!-- nuget.org cannot load the README's relative icon image and shows PackageIcon on the package page anyway, and the version badge would only link the package page to itself, so the packed README leaves out the lines that show assets/icon.png or a shields.io badge -->
   <Target Name="WritePackageReadme" BeforeTargets="GenerateNuspec">
     <WriteLinesToFile
       File="$(IntermediateOutputPath)package/README.md"
-      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*assets/icon\.png.*\r?\n', ''))))"
+      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*(assets/icon\.png|img\.shields\.io).*\r?\n', ''))))"
       Overwrite="true"
       WriteOnlyWhenDifferent="true" />
   </Target>

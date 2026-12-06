@@ -1,6 +1,8 @@
-<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /><br /><a href="https://www.nuget.org/packages/Lyrascale"><img src="https://img.shields.io/nuget/v/Lyrascale" alt="Lyrascale on NuGet" /></a></p>
+<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /></p>
 
 # Lyrascale
+
+[![NuGet](https://img.shields.io/nuget/v/Lyrascale)](https://www.nuget.org/packages/Lyrascale)
 
 > **Unofficial.** .NET bindings that embed a Tailscale node (tsnet) in-process. Not affiliated
 > with or endorsed by Tailscale Inc. "Tailscale" is a registered trademark of Tailscale Inc.

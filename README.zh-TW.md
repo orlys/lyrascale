@@ -1,6 +1,8 @@
-<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /><br /><a href="https://www.nuget.org/packages/Lyrascale"><img src="https://img.shields.io/nuget/v/Lyrascale" alt="Lyrascale on NuGet" /></a></p>
+<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /></p>
 
 # Lyrascale
+
+[![NuGet](https://img.shields.io/nuget/v/Lyrascale)](https://www.nuget.org/packages/Lyrascale)
 
 > **非官方套件。** 把 Tailscale 節點（tsnet）內嵌進 .NET 處理序的程式庫，與 Tailscale Inc. 無關，
 > 也未經其背書。「Tailscale」是 Tailscale Inc. 的註冊商標。
