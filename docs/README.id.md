@@ -41,22 +41,22 @@ await using TailscaleServer server = new(new TailscaleServerOptions
 });
 await server.UpAsync();
 
-// Serve on the tailnet
+// Menyediakan layanan di tailnet
 using TailscaleListener listener = server.Listen(8080);
 await using TailscaleConnection incoming = await listener.AcceptAsync();
 
-// Who connected: node and user behind a tailnet address
+// Siapa yang terhubung: node dan pengguna di balik alamat tailnet
 TailscaleIdentity? peer = await server.WhoIsAsync(incoming.RemoteEndPoint!.Address);
 Console.WriteLine($"{peer?.LoginName} on {peer?.NodeName}");
 
-// Connect to another machine (MagicDNS name or tailnet IP)
+// Terhubung ke mesin lain (nama MagicDNS atau IP tailnet)
 await using TailscaleConnection outgoing = await server.ConnectAsync("other-machine", 22);
 
-// HTTP over the tailnet
+// HTTP melalui tailnet
 using HttpClient http = new(server.CreateHttpHandler());
 string body = await http.GetStringAsync("http://other-machine:8080/");
 
-// UDP on one of this node's own addresses
+// UDP di salah satu alamat milik node ini
 using TailscaleUdpSocket udp = server.BindUdp(server.GetIPAddresses()[0], 9000);
 UdpReceiveResult datagram = await udp.ReceiveAsync();
 await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);

@@ -38,22 +38,22 @@ await using TailscaleServer server = new(new TailscaleServerOptions
 });
 await server.UpAsync();
 
-// Serve on the tailnet
+// 在 tailnet 上提供服務
 using TailscaleListener listener = server.Listen(8080);
 await using TailscaleConnection incoming = await listener.AcceptAsync();
 
-// Who connected: node and user behind a tailnet address
+// 連進來的是誰：tailnet 位址背後的節點與使用者
 TailscaleIdentity? peer = await server.WhoIsAsync(incoming.RemoteEndPoint!.Address);
 Console.WriteLine($"{peer?.LoginName} on {peer?.NodeName}");
 
-// Connect to another machine (MagicDNS name or tailnet IP)
+// 連到其他機器（MagicDNS 名稱或 tailnet IP）
 await using TailscaleConnection outgoing = await server.ConnectAsync("other-machine", 22);
 
-// HTTP over the tailnet
+// 經由 tailnet 發 HTTP 請求
 using HttpClient http = new(server.CreateHttpHandler());
 string body = await http.GetStringAsync("http://other-machine:8080/");
 
-// UDP on one of this node's own addresses
+// 在節點自己的位址上收送 UDP
 using TailscaleUdpSocket udp = server.BindUdp(server.GetIPAddresses()[0], 9000);
 UdpReceiveResult datagram = await udp.ReceiveAsync();
 await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);

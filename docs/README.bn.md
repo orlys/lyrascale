@@ -41,22 +41,22 @@ await using TailscaleServer server = new(new TailscaleServerOptions
 });
 await server.UpAsync();
 
-// Serve on the tailnet
+// tailnet-এ সার্ভ করুন
 using TailscaleListener listener = server.Listen(8080);
 await using TailscaleConnection incoming = await listener.AcceptAsync();
 
-// Who connected: node and user behind a tailnet address
+// কে connect করেছে: tailnet address-এর পেছনের node ও user
 TailscaleIdentity? peer = await server.WhoIsAsync(incoming.RemoteEndPoint!.Address);
 Console.WriteLine($"{peer?.LoginName} on {peer?.NodeName}");
 
-// Connect to another machine (MagicDNS name or tailnet IP)
+// অন্য মেশিনে সংযোগ করুন (MagicDNS নাম বা tailnet IP)
 await using TailscaleConnection outgoing = await server.ConnectAsync("other-machine", 22);
 
-// HTTP over the tailnet
+// tailnet-এর মাধ্যমে HTTP
 using HttpClient http = new(server.CreateHttpHandler());
 string body = await http.GetStringAsync("http://other-machine:8080/");
 
-// UDP on one of this node's own addresses
+// এই node-এর নিজের কোনো address-এ UDP
 using TailscaleUdpSocket udp = server.BindUdp(server.GetIPAddresses()[0], 9000);
 UdpReceiveResult datagram = await udp.ReceiveAsync();
 await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);

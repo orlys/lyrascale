@@ -38,22 +38,22 @@ await using TailscaleServer server = new(new TailscaleServerOptions
 });
 await server.UpAsync();
 
-// Serve on the tailnet
+// tailnet पर serve करें
 using TailscaleListener listener = server.Listen(8080);
 await using TailscaleConnection incoming = await listener.AcceptAsync();
 
-// Who connected: node and user behind a tailnet address
+// किसने connect किया: tailnet address के पीछे का node और user
 TailscaleIdentity? peer = await server.WhoIsAsync(incoming.RemoteEndPoint!.Address);
 Console.WriteLine($"{peer?.LoginName} on {peer?.NodeName}");
 
-// Connect to another machine (MagicDNS name or tailnet IP)
+// दूसरी machine से connect करें (MagicDNS नाम या tailnet IP)
 await using TailscaleConnection outgoing = await server.ConnectAsync("other-machine", 22);
 
-// HTTP over the tailnet
+// tailnet पर HTTP
 using HttpClient http = new(server.CreateHttpHandler());
 string body = await http.GetStringAsync("http://other-machine:8080/");
 
-// UDP on one of this node's own addresses
+// इस node के अपने किसी address पर UDP
 using TailscaleUdpSocket udp = server.BindUdp(server.GetIPAddresses()[0], 9000);
 UdpReceiveResult datagram = await udp.ReceiveAsync();
 await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
