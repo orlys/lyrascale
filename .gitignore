@@ -10,3 +10,6 @@ TestResults/
 .idea/
 *.user
 .DS_Store
+
+# Local handoff notes between agent sessions; not published
+BRIEF.md
