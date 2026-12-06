@@ -110,6 +110,7 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
 - **版本。** 套件版本是內嵌的 Tailscale 版本加第四碼：每個 Tailscale 版本從 .1 開始（例如 1.104.7.1），
   之後只改本套件的版本依序遞增（1.104.7.2）。
   版本號不遵循 SemVer，任何一版都可能有破壞性的 API 變更，請鎖定確切的版本。
+  nuget.org 上只列出最新的版本：發佈新版時，較舊的版本會被 unlist，但以確切的版本參考時仍然可以還原。
 - **Ephemeral 節點。** 要設 `Ephemeral`，auth key 也要是 ephemeral 的，節點關閉時裝置才會移除。
   用一般的 auth key 時，裝置會留在清單上，節點金鑰卻已過期。
 - **Dispose。** `Dispose` 會阻塞到節點關閉為止，可能需要數秒。請優先使用 `await using`，

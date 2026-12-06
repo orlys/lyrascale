@@ -96,18 +96,32 @@ jobs:
           dotnet-version: 10.0.x
       - name: C compiler
         run: gcc --version || cc --version
-      # testhost once crashed on windows-latest without any output; Windows Error Reporting keeps a full dump of it
+      # testhost once crashed on windows-latest without any output. Windows Error Reporting keeps a full dump of any
+      # crash, and the .NET runtime (createdump) one of the crashes that it sees.
       - name: Keep crash dumps (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $dumps = "$env:RUNNER_TEMP\dumps"
           $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
           New-Item -Force $key > $null
-          New-ItemProperty -Force $key -Name DumpFolder -Value "$env:RUNNER_TEMP\dumps" -PropertyType ExpandString > $null
+          New-ItemProperty -Force $key -Name DumpFolder -Value $dumps -PropertyType ExpandString > $null
           New-ItemProperty -Force $key -Name DumpType -Value 2 -PropertyType DWord > $null
-      # --blame names the test that was running when testhost crashed
+          "DOTNET_DbgEnableMiniDump=1", "DOTNET_DbgMiniDumpType=4", "DOTNET_DbgMiniDumpName=$dumps\%e.%p.createdump.dmp" |
+            Add-Content $env:GITHUB_ENV
       - name: Test
-        run: dotnet test Lyrascale.slnx -c Release --blame --results-directory "${{ runner.temp }}/test-results"
+        if: runner.os != 'Windows'
+        run: dotnet test Lyrascale.slnx -c Release
+      # --blame names the test that was running when testhost crashed
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # The runner's error mode has SEM_NOGPFAULTERRORBOX, which keeps Windows Error Reporting from the crash;
+          # child processes inherit the mode
+          Add-Type -Namespace Native -Name Kernel32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          [Native.Kernel32]::SetErrorMode(0) > $null
+          dotnet test Lyrascale.slnx -c Release --blame --results-directory "$env:RUNNER_TEMP\test-results"
       # v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure() && runner.os == 'Windows'

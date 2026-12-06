@@ -126,7 +126,9 @@ instead, as long as the server outlives the client.
 - **Versions.** The package version is the version of the embedded Tailscale plus a fourth
   part: each Tailscale version starts at .1 (such as 1.104.7.1), and later releases that change
   only this package count up from there (1.104.7.2). It does not follow
-  SemVer: any release may contain breaking API changes, so pin an exact version.
+  SemVer: any release may contain breaking API changes, so pin an exact version. Only the
+  newest version stays listed on nuget.org: publishing a version unlists the older ones, which
+  still restore when referenced by their exact version.
 - **Ephemeral nodes.** Set `Ephemeral` and use an ephemeral auth key; the device is then
   removed when the node closes. With a regular key the device stays listed but its node key
   has expired.
