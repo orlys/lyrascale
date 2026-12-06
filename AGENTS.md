@@ -22,7 +22,7 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試，以及 live 測試 |
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
 | `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `THIRD_PARTY_NOTICES.md`） |
-| `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 WER 的完整 dump 與 blame 的測試順序 |
+| `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 dump（WER 與 createdump）與 blame 的測試順序 |
 | `.gitlab-ci.yml` | 推送到自架的 GitLab 時（分支、main 與標記都會跑），在自己的 runner 上測試四個平台 |
 
 ## 指令

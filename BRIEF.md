@@ -7,7 +7,7 @@
 
 - 把 Tailscale 節點（Go 的 `tailscale.com/tsnet` v1.106.4）內嵌進 .NET 10 處理序的 SDK，套件 ID `Lyrascale`。
   非官方套件，與 Tailscale Inc. 無關。存放庫 `github.com/orlys/lyrascale`（公開），分支 `main`。
-- nuget.org 上只列出 1.106.4.1；1.104.7、1.104.7.1 已 unlist。
+- nuget.org 上只列出 1.106.4.2（2026-12-06 發佈）；1.104.7、1.104.7.1、1.106.4.1 已 unlist。
 - git 歷史在 2026-12-06 壓成單一 commit，已發佈套件的 nuspec 記的 commit 不在存放庫裡。
 - 公開 API：`TailscaleServer`（`UpAsync`、`GetIPAddresses`、`GetStateAsync`、`WhoIsAsync`、
   `ConnectAsync`、`Listen`、`BindUdp`、`CreateHttpHandler`、`Dispose`、`DisposeAsync`）、
@@ -56,6 +56,15 @@
 | PAC | GitHub windows-latest（Windows Server 2025）：系統的 PAC 網址設好、直接指定那個網址時 WinHTTP 也會用；但 tailscale 的兩種旗標（有無 ALLOW_AUTOCONFIG）都回 12180，有無資訊清單的處理序都沒用到 PAC |
 
 ## 仍待確認的假設
+
+- **Windows 的偶發崩潰。** 2026-12-05 發佈 1.106.4.2 的第一次 CI，win-x64 的 testhost 沒有任何輸出就崩潰
+  （Go 與 .NET 都沒印錯誤），依測試順序推定在 `HostProcessTests.CreateHttpHandler_InDefaultExecutable_ReturnsBodyFromTailnetPeer`：
+  第 11 個節點註冊後不到 1 秒。之後同樣的測試都沒再崩潰：本機 125 回合、GitLab 的 Windows runner 60 回合、
+  GitHub windows-latest 約 1780 回合（20 台平行跑 CI 的 `dotnet test Lyrascale.slnx`，CPU 多是 AMD EPYC
+  7763、9V74、9V45，少數 Intel Xeon 8573C）。testhost 在每台 runner 上都沒開陰影堆疊，排除 CET。原因未明。
+  CI 現在會在崩潰時上傳 dump（成品 `crash-win-x64`）：GitHub 的 runner 以 `SEM_NOGPFAULTERRORBOX` 執行
+  處理序，WER 原本不寫 dump，所以測試步驟先把 error mode 設回 0，另外開 .NET 的 createdump。
+  windows-latest 有 cdb（`C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe`），本機沒有。
 
 - **日誌上傳。** tsnet 預設把日誌上傳到 log.tailscale.com；本套件預設關閉（rules 085），
   `TailscaleServerOptions.UploadLogs` 為 `true` 才上傳。tsnet 只有整個處理序的開關（`envknob.SetNoLogsNoSupport`），
