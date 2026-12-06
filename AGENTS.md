@@ -15,6 +15,7 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 |---|---|
 | `src/Lyrascale.Native/` | Go 寫的 C ABI `lyrascale_native`，以 `-buildmode=c-shared` 編譯；`Lyrascale.Native.goproj` 用 Orikago.Sdk 讓 dotnet 建置它 |
 | `src/Lyrascale.Native/testcontrol.go` | 只在 `-tags testcontrol` 編入：處理序內的 control server，以及 DERP、STUN 伺服器 |
+| `src/Lyrascale.Native/internal/stackoverlay/` | 產生 `go build -overlay`，把 Go 在 Windows 上 goroutine 堆疊的保留量改成 16 KB（見原生 ABI 的 APC 一節） |
 | `src/Lyrascale/` | C# 程式庫的公開 API |
 | `src/Lyrascale/Interop/` | LibraryImport、SafeHandle、非同步操作、狀態碼轉例外 |
 | `src/Lyrascale/Definitions/` | 跨檔共用的常數：原生檔名與成功的狀態碼（rules 067） |
@@ -28,14 +29,15 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 
 ## 指令
 
-前置：.NET 10 SDK、Go 1.27、C 編譯器（Windows：`scoop install mingw-winlibs`；macOS：Xcode
-Command Line Tools；Linux：gcc）。
+前置：.NET 10 SDK、Go（不低於 `src/Lyrascale.Native/go.mod` 的 `go` 版本）、C 編譯器（Windows：`scoop install mingw-winlibs`；macOS：Xcode
+Command Line Tools；Linux：gcc）。Windows 上的 Go 要裝在本機：`GOTOOLCHAIN` 自動下載的 toolchain 放在 module cache 裡，
+`-overlay` 不能替換那裡的檔案，`stackoverlay` 會失敗。
 
 ```
 dotnet build Lyrascale.slnx
 dotnet test Lyrascale.slnx
 dotnet format Lyrascale.slnx --verify-no-changes
-cd src/Lyrascale.Native && test -z "$(gofmt -l .)" && go vet ./... && go vet -tags testcontrol ./... && go test ./...
+cd src/Lyrascale.Native && test -z "$(gofmt -l .)" && go vet ./... && go vet -tags testcontrol ./... && go run ./internal/stackoverlay obj/_stackoverlay && go test -overlay obj/_stackoverlay/overlay.json ./...
 ```
 
 警告視為錯誤。`dotnet test` 經由 `src/Lyrascale.Native/Lyrascale.Native.goproj` 替本機平台
@@ -46,7 +48,8 @@ cd src/Lyrascale.Native && test -z "$(gofmt -l .)" && go vet ./... && go vet -ta
 
 ```
 cd src/Lyrascale.Native
-go build -buildmode=c-shared -trimpath -ldflags "-s -w" -o ../../artifacts/native/<rid>/<檔名> .
+go run ./internal/stackoverlay obj/_stackoverlay
+go build -overlay obj/_stackoverlay/overlay.json -buildmode=c-shared -trimpath -ldflags "-s -w" -o ../../artifacts/native/<rid>/<檔名> .
 ```
 
 Linux 的產品版改用 `sh src/Lyrascale.Native/build-linux.sh <rid>`（需要 Docker），
@@ -129,6 +132,15 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
   - Windows 上 .NET 預設替執行檔開啟 CET（陰影堆疊），Go 不支援，每次啟動約有 3% 機率以
     0xC0000005 崩潰。套件的 `buildTransitive/Lyrascale.props` 把 `CetCompat` 預設成 false；
     只有支援 CET 的 CPU 會發生，GitHub 的 runner 支援。
+  - Windows 上 .NET 9 起以 special user-mode APC（`QueueUserAPC2` 帶 CONTEXT，沒有開關）暫停執行緒做 GC。
+    APC 可能在執行緒進了 Go 之後才送達，核心把 CONTEXT 與整個 XSAVE 區推到 goroutine 的堆疊上：
+    AVX-512 約 3.5 KB，開放 AMX 的 CPU 11.7 KB（GitHub 的 Xeon 6973P-C），而 Go 在 Windows 只保留 4 KB
+    （`runtime/stack.go` 的 `stackSystem`），超出的部分隨機弄壞別的 goroutine（2026-12-06 查到，
+    6973P-C 上約每 10 回合崩潰一次）。所以原生檔一律用 `internal/stackoverlay` 產生的 `-overlay` 建置，
+    把保留量改成 16 KB，Windows 上 goroutine 的初始堆疊因此從 8 KB 變成 32 KB。goproj（Windows 主機）與
+    CI 都會帶；沒帶的話 `stack_windows.go` 連結失敗。`TestStackReserveHoldsApcFrame` 在每台機器上量
+    APC 框架，加上 .NET 回呼的 1 KB 放不下就失敗。升級 Go 時 `stackoverlay` 找不到原本的常數會失敗，
+    要重查 `stackSystem`；Go 自己保留夠了就拿掉。
   - Linux 上 Go 執行階段會改動 .NET 的訊號處理（加上 `SA_ONSTACK`，並接手 SIGSEGV、SIGFPE），
     沒處理的話 linux-x64 一有 GC 壓力就崩潰（dotnet/runtime#110368、golang/go#78883，
     .NET 官方不支援與 Go 同處理序）。由 `signal_linux.c` 補救；升級 Go 或 .NET 後

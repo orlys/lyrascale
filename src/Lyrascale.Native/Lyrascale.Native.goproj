@@ -14,4 +14,13 @@
     <GoVetTagSet Include="product" />
     <GoVetTagSet Include="test" Tags="testcontrol" />
   </ItemGroup>
+  <!-- Windows builds need the larger goroutine stack reserve that internal/stackoverlay explains; stack_windows.go does
+       not link without it. The directory starts with _ so that go ./... skips the generated runtime files. -->
+  <Target Name="StackOverlay" BeforeTargets="GoPrepareBuildSettings"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="go run ./internal/stackoverlay obj/_stackoverlay" />
+    <PropertyGroup>
+      <GoFlags>$(GoFlags) -overlay obj/_stackoverlay/overlay.json</GoFlags>
+    </PropertyGroup>
+  </Target>
 </Project>

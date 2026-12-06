@@ -139,7 +139,10 @@ jobs:
       - name: Build the production native library
         if: runner.os != 'Linux'
         working-directory: src/Lyrascale.Native
-        run: go build -buildmode=c-shared -trimpath -ldflags "-s -w" -o "../../artifacts/native/${{ matrix.rid }}/${{ matrix.file }}" .
+        # The larger goroutine stack reserve that internal/stackoverlay explains; Windows builds do not link without it
+        run: |
+          go run ./internal/stackoverlay "$RUNNER_TEMP/stackoverlay"
+          go build -overlay "$RUNNER_TEMP/stackoverlay/overlay.json" -buildmode=c-shared -trimpath -ldflags "-s -w" -o "../../artifacts/native/${{ matrix.rid }}/${{ matrix.file }}" .
       # v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
