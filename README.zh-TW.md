@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /></p>
+<p align="center"><img src="assets/icon.png" alt="Lyrascale" width="128" /><br /><a href="https://www.nuget.org/packages/Lyrascale"><img src="https://img.shields.io/nuget/v/Lyrascale" alt="Lyrascale on NuGet" /></a></p>
 
 # Lyrascale
 
