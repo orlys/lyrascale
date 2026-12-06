@@ -134,9 +134,12 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
     只有支援 CET 的 CPU 會發生，GitHub 的 runner 支援。
   - Windows 上 .NET 9 起以 special user-mode APC（`QueueUserAPC2` 帶 CONTEXT，沒有開關）暫停執行緒做 GC。
     APC 可能在執行緒進了 Go 之後才送達，核心把 CONTEXT 與整個 XSAVE 區推到 goroutine 的堆疊上：
-    AVX-512 約 3.5 KB，開放 AMX 的 CPU 11.7 KB（GitHub 的 Xeon 6973P-C），而 Go 在 Windows 只保留 4 KB
-    （`runtime/stack.go` 的 `stackSystem`），超出的部分隨機弄壞別的 goroutine（2026-12-06 查到，
-    6973P-C 上約每 10 回合崩潰一次）。所以原生檔一律用 `internal/stackoverlay` 產生的 `-overlay` 建置，
+    AVX-512 約 3.5 KB，開放 AMX 的 VM 11.7 KB（看 VM 設定，不只看 CPU：GitHub 的 Xeon 6973P-C 都開放，
+    8573C 只有部分開放），而 Go 在 Windows 只保留 4 KB（`runtime/stack.go` 的 `stackSystem`），
+    超出的部分隨機弄壞別的 goroutine（2026-12-06 查到，6973P-C 上約每 10 回合崩潰一次；不用 .NET、
+    只由 C 程式每毫秒送 APC 的最小重現，在開放 AMX 的 VM 上 24 輪崩 22 輪，16 KB 時 24 輪全過）。
+    沒有向 Go 或 .NET 回報（2026-12-06 決定），兩邊都沒有相關的 issue。
+    所以原生檔一律用 `internal/stackoverlay` 產生的 `-overlay` 建置，
     把保留量改成 16 KB，Windows 上 goroutine 的初始堆疊因此從 8 KB 變成 32 KB。goproj（Windows 主機）與
     CI 都會帶；沒帶的話 `stack_windows.go` 連結失敗。`TestStackReserveHoldsApcFrame` 在每台機器上量
     APC 框架，加上 .NET 回呼的 1 KB 放不下就失敗。升級 Go 時 `stackoverlay` 找不到原本的常數會失敗，
