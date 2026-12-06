@@ -85,11 +85,11 @@
       Condition="!Exists('$(LicenseArtifacts)')"
       Text="Missing the license texts of the Go dependencies (go-licenses save)" />
   </Target>
-  <!-- nuget.org does not resolve relative links, shows PackageIcon on the package page anyway, and would only link the package page to itself with the version badge, so the packed README leaves out the lines that show assets/icon.png or a shields.io badge, or link into docs/ (the language bar). Other lines must not use relative links. -->
+  <!-- nuget.org does not resolve relative links, shows PackageIcon on the package page anyway, and would only link the package page to itself with the version badge, so the packed README leaves out the lines that show assets/icon.png or a shields.io badge, or link into docs/ (the language bar). Other lines must not use relative links. It also leaves out the Development section, which is for contributors rather than package users. -->
   <Target Name="WritePackageReadme" BeforeTargets="GenerateNuspec">
     <WriteLinesToFile
       File="$(IntermediateOutputPath)package/README.md"
-      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*(assets/icon\.png|img\.shields\.io|\]\(docs/).*\r?\n', ''))))"
+      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*(assets/icon\.png|img\.shields\.io|\]\(docs/).*\r?\n|(?s:^## Development\r?\n.*?)(?=^## )', ''))))"
       Overwrite="true"
       WriteOnlyWhenDifferent="true" />
   </Target>
