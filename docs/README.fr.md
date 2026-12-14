@@ -65,6 +65,36 @@ Une application qui utilise l'injection de dépendances peut plutôt enregistrer
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`,
 à condition que le serveur vive plus longtemps que le client.
 
+## ASP.NET Core
+
+Le paquet `Lyrascale.AspNetCore` sert une application ASP.NET Core sur le tailnet :
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// L'adresse du tailnet de l'appelant identifie le nœud et l'utilisateur derrière elle
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` enregistre aussi le nœud comme service singleton, et l'application démarre le nœud sans attendre la connexion. Comme tout point de terminaison configuré dans le code, il remplace les URL de `ASPNETCORE_URLS`, `--urls` et `launchSettings.json`. Pour écouter aussi ailleurs, ajoutez des points de terminaison avec `ConfigureKestrel`, par exemple `kestrel.ListenLocalhost(5000)` ; les requêtes qui y arrivent n'ont pas d'identité tailnet, et `WhoIsAsync` renvoie `null`. Le point de terminaison du tailnet sert du HTTP en clair : WireGuard chiffre déjà le trafic du tailnet.
+
 ## À savoir
 
 - **Le nom d'hôte** est obligatoire : lettres, chiffres et traits d'union, 63 caractères au maximum, sans commencer ni finir par un trait d'union. C'est le nom de l'appareil sur le tailnet.

@@ -65,6 +65,36 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`
 ما دام عمر الخادم أطول من عمر العميل.
 
+## ASP.NET Core
+
+تتيح حزمة `Lyrascale.AspNetCore` تقديم تطبيق ASP.NET Core على الـ tailnet:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// عنوان المتصل في الـ tailnet يحدد العقدة والمستخدم وراءه
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+يسجّل `UseTailnet` العقدة أيضًا كخدمة singleton، ويشغّل التطبيق العقدة دون انتظار تسجيل الدخول. ومثل أي نقطة نهاية تُضبط في الكود، يحل محل عناوين URL المأخوذة من `ASPNETCORE_URLS` و`--urls` و`launchSettings.json`. للاستماع في مكان آخر أيضًا، أضف نقاط نهاية عبر `ConfigureKestrel`، مثل `kestrel.ListenLocalhost(5000)`؛ والطلبات التي تصل عبرها ليست لها هوية في الـ tailnet، ويعيد `WhoIsAsync` القيمة `null`. تقدّم نقطة نهاية الـ tailnet بروتوكول HTTP العادي: فـ WireGuard يشفّر حركة مرور الـ tailnet أصلًا.
+
 ## أمور ينبغي معرفتها
 
 - **اسم المضيف** إلزامي: أحرف وأرقام وشرطات، بحد أقصى 63 حرفًا، ولا يبدأ بشرطة ولا ينتهي بها. وهو اسم الجهاز

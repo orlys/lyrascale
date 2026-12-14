@@ -63,6 +63,36 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`
 से register कर सकती है, बशर्ते server का lifetime client से लंबा हो।
 
+## ASP.NET Core
+
+`Lyrascale.AspNetCore` package एक ASP.NET Core app को tailnet पर serve करता है:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// caller का tailnet address उसके पीछे का node और user बताता है
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` node को singleton service के रूप में भी register करता है, और app login की प्रतीक्षा किए बिना node को start करता है। code में set किए गए किसी भी endpoint की तरह, यह `ASPNETCORE_URLS`, `--urls` और `launchSettings.json` के URLs की जगह ले लेता है। कहीं और भी listen करने के लिए `ConfigureKestrel` से endpoints जोड़ें, जैसे `kestrel.ListenLocalhost(5000)`; उन endpoints पर आने वाले requests की कोई tailnet identity नहीं होती, और `WhoIsAsync` `null` लौटाता है। tailnet endpoint सादा HTTP serve करता है: tailnet traffic को WireGuard पहले से encrypt करता है।
+
 ## जानने योग्य बातें
 
 - **होस्टनेम** अनिवार्य है: इसमें केवल अक्षर (letters), अंक और hyphen हो सकते हैं, अधिकतम 63 characters, और यह hyphen से शुरू या ख़त्म नहीं हो सकता। यही tailnet पर device का नाम होता है।

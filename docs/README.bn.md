@@ -66,6 +66,36 @@ dependency injection ব্যবহার করে এমন অ্যাপ�
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`
 দিয়ে handler রেজিস্টার করতে পারে, তবে শর্ত হলো server-কে client-এর চেয়ে বেশি সময় টিকে থাকতে হবে।
 
+## ASP.NET Core
+
+`Lyrascale.AspNetCore` প্যাকেজ একটি ASP.NET Core অ্যাপকে tailnet-এ সার্ভ করে:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// caller-এর tailnet address থেকে পেছনের node ও user জানা যায়
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` node-টিকে singleton service হিসেবেও register করে, আর অ্যাপ login-এর অপেক্ষা না করেই node চালু করে। কোডে সেট করা যেকোনো endpoint-এর মতো, এটি `ASPNETCORE_URLS`, `--urls` ও `launchSettings.json`-এর URL-গুলোর জায়গা নেয়। অন্য কোথাও listen করতে চাইলে `ConfigureKestrel` দিয়ে endpoint যোগ করুন, যেমন `kestrel.ListenLocalhost(5000)`; সেসব endpoint-এ আসা request-এর কোনো tailnet পরিচয় থাকে না, আর `WhoIsAsync` `null` ফেরত দেয়। tailnet endpoint সাধারণ HTTP সার্ভ করে: tailnet-এর ট্রাফিক WireGuard আগেই এনক্রিপ্ট করে।
+
 ## যা জানা দরকার
 
 - **হোস্টনেম** আবশ্যক: অক্ষর, অঙ্ক ও হাইফেন, সর্বোচ্চ 63 অক্ষর, শুরুতে বা শেষে হাইফেন থাকতে পারবে না।

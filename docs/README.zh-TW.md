@@ -61,6 +61,36 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
 
 使用相依性插入的應用程式也可以改用`services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`註冊這個處理常式，只要伺服器的存留期長於用戶端。
 
+## ASP.NET Core
+
+`Lyrascale.AspNetCore`套件讓 ASP.NET Core 應用程式在 tailnet 上提供服務：
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// 呼叫端的 tailnet 位址：查出背後的節點與使用者
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet`也會把節點註冊成 singleton 服務，應用程式啟動節點時不等待登入。跟其他在程式碼裡設定的端點一樣，它會取代`ASPNETCORE_URLS`、`--urls`與`launchSettings.json`裡的 URL。要同時在別處接聽，就用`ConfigureKestrel`加上端點，例如`kestrel.ListenLocalhost(5000)`；從那些端點進來的請求沒有 tailnet 身分，`WhoIsAsync`會回傳`null`。tailnet 端點提供的是一般的 HTTP：tailnet 的流量本來就由 WireGuard 加密。
+
 ## 注意事項
 
 - **主機名稱**必填，就是節點在 tailnet 上的裝置名稱：只能用英文字母、數字與連字號，最多 63 個字元，開頭與結尾不能是連字號。

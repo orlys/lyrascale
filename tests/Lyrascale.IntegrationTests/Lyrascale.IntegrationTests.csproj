@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Lyrascale/Lyrascale.csproj" />
+    <ProjectReference Include="../../src/Lyrascale.AspNetCore/Lyrascale.AspNetCore.csproj" />
     <!-- Also copies the executable to the output directory, where HostProcessTests starts it -->
     <ProjectReference
       Include="../Lyrascale.IntegrationTests.Host/Lyrascale.IntegrationTests.Host.csproj" />

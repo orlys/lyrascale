@@ -194,9 +194,11 @@ jobs:
             cp -r "$dir". ../../artifacts/licenses/
           done
       - name: Pack
-        run: >-
-          dotnet pack src/Lyrascale/Lyrascale.csproj -c Release -o artifacts/packages
-          -p:RequireNativeAssets=true -p:ContinuousIntegrationBuild=true
+        run: |
+          dotnet pack src/Lyrascale/Lyrascale.csproj -c Release -o artifacts/packages \
+            -p:RequireNativeAssets=true -p:ContinuousIntegrationBuild=true
+          dotnet pack src/Lyrascale.AspNetCore/Lyrascale.AspNetCore.csproj -c Release -o artifacts/packages \
+            -p:ContinuousIntegrationBuild=true
       # v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -227,10 +229,12 @@ jobs:
           path: artifacts/packages
       - name: The tag must match the package version
         run: |
-          if [ ! -f "artifacts/packages/Lyrascale.${GITHUB_REF_NAME#v}.nupkg" ]; then
-            echo "::error::$GITHUB_REF_NAME does not match the package version: $(ls artifacts/packages)"
-            exit 1
-          fi
+          for id in Lyrascale Lyrascale.AspNetCore; do
+            if [ ! -f "artifacts/packages/$id.${GITHUB_REF_NAME#v}.nupkg" ]; then
+              echo "::error::$GITHUB_REF_NAME does not match the $id version: $(ls artifacts/packages)"
+              exit 1
+            fi
+          done
       # The key is valid for one hour, so get it in the step right before the push
       - name: NuGet login
         id: login
@@ -238,11 +242,16 @@ jobs:
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
         with:
           user: orlys
+      # Lyrascale first, because Lyrascale.AspNetCore depends on it; --skip-duplicate lets a rerun finish a push that
+      # stopped halfway
       - name: NuGet push
-        run: >-
-          dotnet nuget push "artifacts/packages/Lyrascale.${GITHUB_REF_NAME#v}.nupkg"
-          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
-          --source https://api.nuget.org/v3/index.json
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          for id in Lyrascale Lyrascale.AspNetCore; do
+            dotnet nuget push "artifacts/packages/$id.${GITHUB_REF_NAME#v}.nupkg" --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
 
   # Keep only the latest version: unlist every older one; delete on nuget.org means unlist.
   # After a publish, the tagged version is the reference (the registration may not include the just-published version
@@ -276,27 +285,29 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          status=$(curl -sS --compressed -o registration.json -w '%{http_code}' \
-            https://api.nuget.org/v3/registration5-gz-semver2/lyrascale/index.json)
-          # On the first publish, the package has no registration yet
-          if [ "$status" = 404 ]; then exit 0; fi
-          if [ "$status" != 200 ]; then echo "::error::registration responded with $status"; exit 1; fi
           # Compare number by number; 1.104.7, which has no fourth number, is older than 1.104.7.1
           parts='def parts: split(".") | map(tonumber);'
           # ponytail: reads only the inlined pages; beyond 128 versions nuget.org stops inlining them and jq fails,
           # so switch to reading page by page then
           listed='.items[].items[].catalogEntry | select(.listed != false)'
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            version=${GITHUB_REF_NAME#v}
-          else
-            version=$(jq -r "$parts [$listed | .version] | max_by(parts) // empty" registration.json)
-          fi
-          if [ -z "$version" ]; then exit 0; fi
-          echo "Keeping $version and unlisting older versions"
-          jq -r --arg version "$version" \
-            "$parts $listed | select((.version | parts) < (\$version | parts)) | .version" registration.json |
-            while read -r old; do
-              echo "Unlisting $old"
-              dotnet nuget delete Lyrascale "$old" --api-key "$NUGET_API_KEY" \
-                --source https://api.nuget.org/v3/index.json --non-interactive
-            done
+          for id in Lyrascale Lyrascale.AspNetCore; do
+            status=$(curl -sS --compressed -o registration.json -w '%{http_code}' \
+              "https://api.nuget.org/v3/registration5-gz-semver2/${id,,}/index.json")
+            # On the first publish, the package has no registration yet
+            if [ "$status" = 404 ]; then continue; fi
+            if [ "$status" != 200 ]; then echo "::error::$id registration responded with $status"; exit 1; fi
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              version=${GITHUB_REF_NAME#v}
+            else
+              version=$(jq -r "$parts [$listed | .version] | max_by(parts) // empty" registration.json)
+            fi
+            if [ -z "$version" ]; then continue; fi
+            echo "Keeping $id $version and unlisting older versions"
+            jq -r --arg version "$version" \
+              "$parts $listed | select((.version | parts) < (\$version | parts)) | .version" registration.json |
+              while read -r old; do
+                echo "Unlisting $id $old"
+                dotnet nuget delete "$id" "$old" --api-key "$NUGET_API_KEY" \
+                  --source https://api.nuget.org/v3/index.json --non-interactive
+              done
+          done

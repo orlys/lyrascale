@@ -67,6 +67,36 @@ Una aplicación que usa inyección de dependencias puede, en su lugar, registrar
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`,
 siempre que la vida útil del servidor supere la del cliente.
 
+## ASP.NET Core
+
+El paquete `Lyrascale.AspNetCore` sirve una aplicación ASP.NET Core en la tailnet:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// La dirección de la tailnet de quien llama identifica el nodo y el usuario detrás de ella
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` también registra el nodo como servicio singleton, y la aplicación inicia el nodo sin esperar al inicio de sesión. Como cualquier punto de conexión configurado en código, reemplaza las URL de `ASPNETCORE_URLS`, `--urls` y `launchSettings.json`. Para escuchar también en otro sitio, hay que agregar puntos de conexión con `ConfigureKestrel`, como `kestrel.ListenLocalhost(5000)`; las solicitudes que llegan por ellos no tienen identidad de la tailnet y `WhoIsAsync` devuelve `null`. El punto de conexión de la tailnet sirve HTTP sin cifrar: WireGuard ya cifra el tráfico de la tailnet.
+
 ## Aspectos a tener en cuenta
 
 - **Nombre de host** (obligatorio): letras, dígitos y guiones, como máximo 63 caracteres, sin

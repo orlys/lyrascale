@@ -19,8 +19,10 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `src/Lyrascale/` | C# 程式庫的公開 API |
 | `src/Lyrascale/Interop/` | LibraryImport、SafeHandle、非同步操作、狀態碼轉例外 |
 | `src/Lyrascale/Definitions/` | 跨檔共用的常數：原生檔名與成功的狀態碼（rules 067） |
+| `src/Lyrascale.AspNetCore/` | 套件 `Lyrascale.AspNetCore`：`UseTailnet` 與讓 Kestrel 在 tailnet 上接聽的 transport。獨立成套件，沒用 ASP.NET Core 的程式才不必相依它的共用架構 |
+| `src/Packaging.props` | 兩個套件共用的版本、套件中繼資料，以及打包進去的 README、`THIRD_PARTY_NOTICES.md` 與圖示 |
 | `tests/Lyrascale.UnitTests/` | 不碰 IO、網路與原生檔的單元測試 |
-| `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試，以及 live 測試 |
+| `tests/Lyrascale.IntegrationTests/` | 測試版原生檔加處理序內 control server 的整合測試（含 `Lyrascale.AspNetCore`），以及 live 測試 |
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
 | `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `docs/THIRD_PARTY_NOTICES.md`） |
 | `docs/` | README 的譯本（`README.<語言>.md`）、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（打包時放在套件根目錄）。`README.md`、`LICENSE.md`、`AGENTS.md` 留在根目錄：GitHub 首頁與授權偵測、代理程式都從根目錄讀 |
@@ -61,18 +63,20 @@ Linux 的產品版改用 `sh src/Lyrascale.Native/build-linux.sh <rid>`（需要
 ## 發佈
 
 推送 `v<版本>` 標記時，`ci.yml` 跑完四個平台的測試與打包，再發佈到 nuget.org。
+`Lyrascale` 與 `Lyrascale.AspNetCore` 版本相同、一起發佈（先推 `Lyrascale`，`--skip-duplicate` 讓重跑能補完推到一半的發佈）。
 標記要與套件版本相同（例如 `v1.104.7`），不同就失敗。用 Trusted Publishing，存放庫裡不存金鑰；
-nuget.org 的政策是 owner `orlys`、repository `lyrascale`、workflow file `ci.yml`。
+nuget.org 的政策是 owner `orlys`、repository `lyrascale`、workflow file `ci.yml`。政策的 scope 與套件 glob
+決定能不能發佈還不存在的套件：`Lyrascale.AspNetCore` 第一次發佈前，確認政策允許發佈新套件、glob 涵蓋它。
 存放庫是公開的。政策綁定 GitHub 存放庫的 ID，存放庫刪除重建後要在 nuget.org 重建政策。
 發佈無法撤回，推送標記前先問使用者。main 與手動觸發只產出 `.nupkg` 成品（保留 7 天）；
 手動觸發勾選 `unlist` 時不建置，只下架舊版本（見下）。
 
-套件版本是 tailscale 的版本加第四碼：`Lyrascale.csproj` 從 `src/Lyrascale.Native/go.mod` 讀 `tailscale.com`
+套件版本是 tailscale 的版本加第四碼：`src/Packaging.props` 從 `src/Lyrascale.Native/go.mod` 讀 `tailscale.com`
 的版本，第四碼寫在 `<Version>`（`$(TailscaleVersion).1`）。每個 tailscale 版本的第一版是 `.1`，
 同一個 tailscale 版本再發佈時遞增成 `.2`、`.3`，升級 tailscale 時改回 `.1`。只有已 unlist 的 1.104.7
 沒有第四碼；`PackageVersionTests` 擋下沒有第四碼的版本號。版本號因此不反映 C# API 的破壞性變更。
 
-nuget.org 上只留最新的版本：發佈成功後，`ci.yml` 的 `unlist` 工作把比它舊的版本全部 unlist，
+nuget.org 上只留最新的版本：發佈成功後，`ci.yml` 的 `unlist` 工作把兩個套件比它舊的版本全部 unlist，
 不分 tailscale 版本（例如發佈 1.106.4.1 時 unlist 1.104.7.1）。比它新的版本不動，所以補發舊版不會下架新版。
 unlist 的套件仍可還原，只是搜尋不到。金鑰同樣由 Trusted Publishing 換得，政策要開著 unlist 權限
 （2026-12-06 開啟）。這一步失敗時套件已推上去，修好後用 `gh workflow run ci.yml -f unlist=true` 補做：
@@ -104,7 +108,7 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
 - **README 與譯本。** `README.md` 是正本，`docs/README.<語言>.md` 是使用人口前 10 大語言的譯本
   （Ethnologue 2025 的總使用人口；中文只有正體字的 `README.zh-TW.md`，語言列標為「中文」），
   各自開頭的語言列互相連結。改 `README.md` 時同一個認可更新全部譯本：結構逐段對應；程式碼區塊只翻
-  `//` 註解，程式碼本身、行內程式碼、網址與數字照抄。根目錄的 README 同時是
+  `//` 註解，程式碼本身、行內程式碼、網址與數字照抄。根目錄的 README 同時是兩個套件在
   nuget.org 的套件頁，nuget.org 不解析相對連結：打包時 `WritePackageReadme` 刪掉圖示、徽章與語言列
   那幾行，其他行不能有相對連結。Development 一節是給貢獻者看的，也一併刪掉（刪到下一個 `## ` 標題為止）。
 
@@ -167,6 +171,10 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
     超過 1232 位元組收不到。上游的修正是 tailscale/tailscale#21608（2026-12-05 仍未合併）；
     升級 tailscale.com 時重查，修好了就放寬 `UdpTests` 與文件。
   - C# 只在狀態碼為 Ok 時讀 out 參數；失敗時 out 的 SafeHandle 一律 `SetHandleAsInvalid()`。
+- **Kestrel transport（`Lyrascale.AspNetCore`）：** 跟 Kestrel 的 sockets transport 一樣在背景持續把連線讀進
+  Pipe，應用程式沒在讀時對方斷線也會觸發 `ConnectionClosed`，`RequestAborted` 才會跟著觸發。
+  `AspNetCoreTests` 的斷線測試守這一點，改成 `PipeReader.Create(stream)` 會讓它失敗。Kestrel 停止時
+  `UnbindAsync` 釋放 `TailscaleListener`，等候中的 `AcceptAsync` 回傳 null，告訴 Kestrel 不會再有連線。
 - **例外只在 `Interop/NativeResult.cs` 轉換**；Stream 的讀寫錯誤再包成 `IOException`。
 - **機密：** auth key 不寫進檔案、日誌、認可或記憶，只在單一指令的環境變數上帶。加入真實 tailnet
   前先問使用者；測試節點一律 ephemeral；不修改 tailnet 的 ACL，不碰其他節點。

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Packaging.props" />
+  <PropertyGroup>
+    <PackageId>Lyrascale.AspNetCore</PackageId>
+    <!-- The public extension method lives in the Lyrascale namespace, next to TailscaleServer -->
+    <RootNamespace>Lyrascale</RootNamespace>
+    <Description>
+      Serve an ASP.NET Core app on a Tailscale node embedded in-process with Lyrascale:
+      builder.WebHost.UseTailnet(server, 80).
+      Not affiliated with or endorsed by Tailscale Inc.
+    </Description>
+    <PackageTags>tailscale;tsnet;tailnet;aspnetcore;kestrel</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- A separate package, so that apps without ASP.NET Core do not depend on its shared framework -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Lyrascale/Lyrascale.csproj" />
+  </ItemGroup>
+</Project>

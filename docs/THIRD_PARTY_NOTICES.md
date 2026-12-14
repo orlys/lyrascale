@@ -1,10 +1,11 @@
 # Third-party notices
 
-The native library `lyrascale_native` shipped in this package (`runtimes/<rid>/native/`) is
-compiled from Go source that links `tailscale.com` (BSD-3-Clause) and its dependencies. The
-full license text of every Go module linked into the native binaries is included in the
-package under `licenses/`, generated with `go-licenses save` for each of the four platforms when
-the package is built.
+The native library `lyrascale_native` shipped in the `Lyrascale` package
+(`runtimes/<rid>/native/`) is compiled from Go source that links `tailscale.com` (BSD-3-Clause)
+and its dependencies. The full license text of every Go module linked into the native binaries
+is included in that package under `licenses/`, generated with `go-licenses save` for each of the
+four platforms when the package is built. The `Lyrascale.AspNetCore` package contains no native
+code.
 
 The in-process test control server in the Go source (built only for tests, not part of the
 library in this package) is adapted from libtailscale

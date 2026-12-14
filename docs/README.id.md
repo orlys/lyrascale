@@ -66,6 +66,36 @@ Aplikasi yang menggunakan dependency injection dapat mendaftarkan handler terseb
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`
 sebagai gantinya, selama masa hidup server lebih panjang daripada klien.
 
+## ASP.NET Core
+
+Paket `Lyrascale.AspNetCore` menyajikan aplikasi ASP.NET Core di tailnet:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// Alamat tailnet pemanggil menunjukkan node dan pengguna di baliknya
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` juga mendaftarkan node sebagai layanan singleton, dan aplikasi memulai node tanpa menunggu login. Seperti endpoint lain yang diatur di kode, ini menggantikan URL dari `ASPNETCORE_URLS`, `--urls`, dan `launchSettings.json`. Untuk mendengarkan di tempat lain juga, tambahkan endpoint dengan `ConfigureKestrel`, misalnya `kestrel.ListenLocalhost(5000)`; permintaan yang masuk melalui endpoint tersebut tidak memiliki identitas tailnet, dan `WhoIsAsync` mengembalikan `null`. Endpoint tailnet menyajikan HTTP biasa: WireGuard sudah mengenkripsi lalu lintas tailnet.
+
 ## Hal yang perlu diketahui
 
 - **Nama host** wajib diisi: huruf, angka, dan tanda hubung, paling banyak 63 karakter, tidak

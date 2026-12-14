@@ -67,6 +67,36 @@ await udp.SendAsync(datagram.Buffer, datagram.RemoteEndPoint);
 `services.AddHttpClient("tailnet").ConfigurePrimaryHttpMessageHandler(() => server.CreateHttpHandler())`,
 если сервер живёт дольше клиента.
 
+## ASP.NET Core
+
+Пакет `Lyrascale.AspNetCore` позволяет обслуживать приложение ASP.NET Core в tailnet:
+
+```
+dotnet add package Lyrascale.AspNetCore
+```
+
+```csharp
+using Lyrascale;
+
+await using TailscaleServer server = new(new TailscaleServerOptions
+{
+    Hostname = "myapp",
+    AuthKey = Environment.GetEnvironmentVariable("TS_AUTHKEY"),
+});
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseTailnet(server, 80);
+WebApplication app = builder.Build();
+
+// Адрес вызывающего в tailnet указывает на узел и пользователя за ним
+app.MapGet("/", async (HttpContext context, TailscaleServer tailnet) =>
+    (await tailnet.WhoIsAsync(context.Connection.RemoteIpAddress!))?.LoginName);
+
+await app.RunAsync();
+```
+
+`UseTailnet` также регистрирует узел как singleton-сервис, а приложение запускает узел, не дожидаясь входа. Как и при любой конечной точке, заданной в коде, URL из `ASPNETCORE_URLS`, `--urls` и `launchSettings.json` при этом не используются. Чтобы слушать и в других местах, добавьте конечные точки через `ConfigureKestrel`, например `kestrel.ListenLocalhost(5000)`; у запросов, пришедших на них, нет удостоверения tailnet, и `WhoIsAsync` возвращает `null`. Конечная точка tailnet обслуживает обычный HTTP: трафик tailnet и так шифруется WireGuard.
+
 ## Что нужно знать
 
 - **Имя хоста** обязательно: латинские буквы, цифры и дефисы, не более 63 символов, без дефиса

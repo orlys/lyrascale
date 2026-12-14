@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lyrascale.Native/Lyrascale.Native.goproj" Type="C#" />
+    <Project Path="src/Lyrascale.AspNetCore/Lyrascale.AspNetCore.csproj" />
     <Project Path="src/Lyrascale/Lyrascale.csproj" />
   </Folder>
   <Folder Name="/tests/">

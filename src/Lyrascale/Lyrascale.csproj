@@ -1,25 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Packaging.props" />
   <PropertyGroup>
     <PackageId>Lyrascale</PackageId>
-    <!-- The version is the tailscale version plus a fourth number: each tailscale version starts at .1, the number increments when the same tailscale version is released again, and it resets to .1 when tailscale is upgraded -->
-    <TailscaleVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Lyrascale.Native/go.mod')), '(?&lt;=tailscale.com v)[-.0-9A-Za-z]+'))</TailscaleVersion>
-    <Version>$(TailscaleVersion).3</Version>
     <Description>
       Unofficial .NET bindings that embed a Tailscale node (tsnet) in-process.
       Not affiliated with or endorsed by Tailscale Inc.
     </Description>
     <PackageTags>tailscale;tsnet;tailnet;networking</PackageTags>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- "lyra" by Ahmad Arzaha from Noun Project (CC BY 3.0); the attribution is in THIRD_PARTY_NOTICES.md -->
-    <PackageIcon>icon.png</PackageIcon>
-    <!-- Embed the PDB in the dll: the NuGet checks for Source Link, Deterministic, and Compiler Flags all read the PDB; no separate snupkg is published -->
-    <DebugType>embedded</DebugType>
-    <!-- Generated code (LibraryImport, AssemblyInfo) is not in git, so embed it in the PDB to make Source Link complete -->
-    <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <!-- The package page links to the public repository, the same one that Source Link points at -->
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <NativeArtifacts>$(MSBuildThisFileDirectory)../../artifacts/native/</NativeArtifacts>
     <LicenseArtifacts>$(MSBuildThisFileDirectory)../../artifacts/licenses/</LicenseArtifacts>
   </PropertyGroup>
@@ -29,10 +17,6 @@
     <InternalsVisibleTo Include="Lyrascale.IntegrationTests.Host" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The root README is also the package page; WritePackageReadme writes the packed copy -->
-    <None Include="$(IntermediateOutputPath)package/README.md" Pack="true" PackagePath="/" Visible="false" />
-    <None Include="../../docs/THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
-    <None Include="../../assets/icon.png" Pack="true" PackagePath="/" Visible="false" />
     <None Include="buildTransitive/Lyrascale.props" Pack="true" PackagePath="buildTransitive/" />
     <None
       Include="$(NativeArtifacts)win-x64/lyrascale_native.dll"
@@ -84,13 +68,5 @@
     <Error
       Condition="!Exists('$(LicenseArtifacts)')"
       Text="Missing the license texts of the Go dependencies (go-licenses save)" />
-  </Target>
-  <!-- nuget.org does not resolve relative links, shows PackageIcon on the package page anyway, and would only link the package page to itself with the version badge, so the packed README leaves out the lines that show assets/icon.png or a shields.io badge, or link into docs/ (the language bar). Other lines must not use relative links. It also leaves out the Development section, which is for contributors rather than package users. -->
-  <Target Name="WritePackageReadme" BeforeTargets="GenerateNuspec">
-    <WriteLinesToFile
-      File="$(IntermediateOutputPath)package/README.md"
-      Lines="$([MSBuild]::Escape($([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../README.md')), '(?m)^.*(assets/icon\.png|img\.shields\.io|\]\(docs/).*\r?\n|(?s:^## Development\r?\n.*?)(?=^## )', ''))))"
-      Overwrite="true"
-      WriteOnlyWhenDifferent="true" />
   </Target>
 </Project>
