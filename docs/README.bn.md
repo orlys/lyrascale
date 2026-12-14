@@ -96,6 +96,32 @@ await app.RunAsync();
 
 `UseTailnet` node-টিকে singleton service হিসেবেও register করে, আর অ্যাপ login-এর অপেক্ষা না করেই node চালু করে। কোডে সেট করা যেকোনো endpoint-এর মতো, এটি `ASPNETCORE_URLS`, `--urls` ও `launchSettings.json`-এর URL-গুলোর জায়গা নেয়। অন্য কোথাও listen করতে চাইলে `ConfigureKestrel` দিয়ে endpoint যোগ করুন, যেমন `kestrel.ListenLocalhost(5000)`; সেসব endpoint-এ আসা request-এর কোনো tailnet পরিচয় থাকে না, আর `WhoIsAsync` `null` ফেরত দেয়। tailnet endpoint সাধারণ HTTP সার্ভ করে: tailnet-এর ট্রাফিক WireGuard আগেই এনক্রিপ্ট করে।
 
+WebSocket ও SignalR আগের মতোই কাজ করে। hub-এর ভেতরে `Context.GetHttpContext()!.Connection.RemoteIpAddress` হলো caller-এর tailnet address। `https://` দিয়ে সার্ভ করা পেজ `ws://` endpoint খুলতে পারে না। যে .NET client নিজের node `server`-এর মাধ্যমে অ্যাপে পৌঁছায়, সে node-এর handler পাস করে:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## যা জানা দরকার
 
 - **হোস্টনেম** আবশ্যক: অক্ষর, অঙ্ক ও হাইফেন, সর্বোচ্চ 63 অক্ষর, শুরুতে বা শেষে হাইফেন থাকতে পারবে না।

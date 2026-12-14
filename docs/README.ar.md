@@ -95,6 +95,32 @@ await app.RunAsync();
 
 يسجّل `UseTailnet` العقدة أيضًا كخدمة singleton، ويشغّل التطبيق العقدة دون انتظار تسجيل الدخول. ومثل أي نقطة نهاية تُضبط في الكود، يحل محل عناوين URL المأخوذة من `ASPNETCORE_URLS` و`--urls` و`launchSettings.json`. للاستماع في مكان آخر أيضًا، أضف نقاط نهاية عبر `ConfigureKestrel`، مثل `kestrel.ListenLocalhost(5000)`؛ والطلبات التي تصل عبرها ليست لها هوية في الـ tailnet، ويعيد `WhoIsAsync` القيمة `null`. تقدّم نقطة نهاية الـ tailnet بروتوكول HTTP العادي: فـ WireGuard يشفّر حركة مرور الـ tailnet أصلًا.
 
+يعمل WebSocket وSignalR كالمعتاد. داخل الـ hub يكون `Context.GetHttpContext()!.Connection.RemoteIpAddress` هو عنوان المتصل في الـ tailnet. لا تستطيع صفحة مقدَّمة عبر `https://` فتح نقطة النهاية `ws://`. أما عميل .NET الذي يصل إلى التطبيق عبر عقدته الخاصة `server` فيمرّر معالج العقدة:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## أمور ينبغي معرفتها
 
 - **اسم المضيف** إلزامي: أحرف وأرقام وشرطات، بحد أقصى 63 حرفًا، ولا يبدأ بشرطة ولا ينتهي بها. وهو اسم الجهاز

@@ -97,6 +97,32 @@ await app.RunAsync();
 
 `UseTailnet` también registra el nodo como servicio singleton, y la aplicación inicia el nodo sin esperar al inicio de sesión. Como cualquier punto de conexión configurado en código, reemplaza las URL de `ASPNETCORE_URLS`, `--urls` y `launchSettings.json`. Para escuchar también en otro sitio, hay que agregar puntos de conexión con `ConfigureKestrel`, como `kestrel.ListenLocalhost(5000)`; las solicitudes que llegan por ellos no tienen identidad de la tailnet y `WhoIsAsync` devuelve `null`. El punto de conexión de la tailnet sirve HTTP sin cifrar: WireGuard ya cifra el tráfico de la tailnet.
 
+WebSocket y SignalR funcionan como siempre. En un hub, `Context.GetHttpContext()!.Connection.RemoteIpAddress` es la dirección de la tailnet de quien llama. Una página servida por `https://` no puede abrir el punto de conexión `ws://`. Un cliente .NET que llega a la aplicación a través de su propio nodo `server` pasa el controlador del nodo:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## Aspectos a tener en cuenta
 
 - **Nombre de host** (obligatorio): letras, dígitos y guiones, como máximo 63 caracteres, sin

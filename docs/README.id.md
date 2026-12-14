@@ -96,6 +96,32 @@ await app.RunAsync();
 
 `UseTailnet` juga mendaftarkan node sebagai layanan singleton, dan aplikasi memulai node tanpa menunggu login. Seperti endpoint lain yang diatur di kode, ini menggantikan URL dari `ASPNETCORE_URLS`, `--urls`, dan `launchSettings.json`. Untuk mendengarkan di tempat lain juga, tambahkan endpoint dengan `ConfigureKestrel`, misalnya `kestrel.ListenLocalhost(5000)`; permintaan yang masuk melalui endpoint tersebut tidak memiliki identitas tailnet, dan `WhoIsAsync` mengembalikan `null`. Endpoint tailnet menyajikan HTTP biasa: WireGuard sudah mengenkripsi lalu lintas tailnet.
 
+WebSocket dan SignalR berfungsi seperti biasa. Di dalam hub, `Context.GetHttpContext()!.Connection.RemoteIpAddress` adalah alamat tailnet pemanggil. Halaman yang disajikan melalui `https://` tidak dapat membuka endpoint `ws://`. Klien .NET yang menjangkau aplikasi melalui node miliknya sendiri, `server`, meneruskan handler node tersebut:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## Hal yang perlu diketahui
 
 - **Nama host** wajib diisi: huruf, angka, dan tanda hubung, paling banyak 63 karakter, tidak

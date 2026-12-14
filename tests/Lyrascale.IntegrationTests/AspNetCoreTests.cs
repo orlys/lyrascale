@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 
 using System.Globalization;
+using System.Net.WebSockets;
 using System.Security.Cryptography;
+using System.Text;
 
 [Collection(TailnetCollection.Name)]
 public sealed class AspNetCoreTests
@@ -33,7 +35,7 @@ public sealed class AspNetCoreTests
         using var http = new HttpClient(_fixture.Second.CreateHttpHandler());
 
         // Act
-        var nodeName = await http.GetStringAsync(Url(9051), timeout.Token);
+        var nodeName = await http.GetStringAsync(Url("http", 9051), timeout.Token);
         // The client keeps the connection open for reuse, so stopping has to close it
         await app.StopAsync(timeout.Token);
 
@@ -58,7 +60,7 @@ public sealed class AspNetCoreTests
         var sent = RandomNumberGenerator.GetBytes(1024 * 1024);
 
         // Act
-        using var response = await http.PostAsync(Url(9052), new ByteArrayContent(sent), timeout.Token);
+        using var response = await http.PostAsync(Url("http", 9052), new ByteArrayContent(sent), timeout.Token);
         var received = await response.Content.ReadAsByteArrayAsync(timeout.Token);
         await app.StopAsync(timeout.Token);
 
@@ -102,6 +104,56 @@ public sealed class AspNetCoreTests
         await app.StopAsync(timeout.Token);
     }
 
+    [Fact]
+    public async Task UseTailnet_WebSocket_EchoesMessageAndCloses()
+    {
+        // Arrange
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var app = CreateApp(9054);
+        app.UseWebSockets();
+        app.Map("/", async (HttpContext context) =>
+        {
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            var buffer = new byte[1024];
+            while (true)
+            {
+                var result = await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    await socket.CloseOutputAsync(
+                        WebSocketCloseStatus.NormalClosure,
+                        statusDescription: null,
+                        context.RequestAborted);
+                    return;
+                }
+                await socket.SendAsync(
+                    buffer.AsMemory(0, result.Count),
+                    result.MessageType,
+                    result.EndOfMessage,
+                    context.RequestAborted);
+            }
+        });
+        await app.StartAsync(timeout.Token);
+        using var invoker = new HttpMessageInvoker(_fixture.Second.CreateHttpHandler());
+        using var client = new ClientWebSocket();
+        await client.ConnectAsync(Url("ws", 9054), invoker, timeout.Token);
+        var received = new byte[1024];
+
+        // Act
+        await client.SendAsync(
+            "hello over tailnet"u8.ToArray(),
+            WebSocketMessageType.Text,
+            endOfMessage: true,
+            timeout.Token);
+        var result = await client.ReceiveAsync(received.AsMemory(), timeout.Token);
+        await client.CloseAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, timeout.Token);
+        await app.StopAsync(timeout.Token);
+
+        // Assert
+        Assert.Equal("hello over tailnet", Encoding.UTF8.GetString(received, 0, result.Count));
+        Assert.Equal(WebSocketState.Closed, client.State);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(65536)]
@@ -124,8 +176,8 @@ public sealed class AspNetCoreTests
         return builder.Build();
     }
 
-    private Uri Url(int port)
+    private Uri Url(string scheme, int port)
     {
-        return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://{_fixture.FirstAddress}:{port}/"));
+        return new Uri(string.Create(CultureInfo.InvariantCulture, $"{scheme}://{_fixture.FirstAddress}:{port}/"));
     }
 }

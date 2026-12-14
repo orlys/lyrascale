@@ -91,6 +91,32 @@ await app.RunAsync();
 
 `UseTailnet`也會把節點註冊成 singleton 服務，應用程式啟動節點時不等待登入。跟其他在程式碼裡設定的端點一樣，它會取代`ASPNETCORE_URLS`、`--urls`與`launchSettings.json`裡的 URL。要同時在別處接聽，就用`ConfigureKestrel`加上端點，例如`kestrel.ListenLocalhost(5000)`；從那些端點進來的請求沒有 tailnet 身分，`WhoIsAsync`會回傳`null`。tailnet 端點提供的是一般的 HTTP：tailnet 的流量本來就由 WireGuard 加密。
 
+WebSocket 與 SignalR 照常可用。在 hub 裡，`Context.GetHttpContext()!.Connection.RemoteIpAddress`是呼叫端的 tailnet 位址。以`https://`載入的網頁無法開啟`ws://`端點。透過自己的節點`server`連過來的 .NET 用戶端，要把節點的處理常式傳進去：
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## 注意事項
 
 - **主機名稱**必填，就是節點在 tailnet 上的裝置名稱：只能用英文字母、數字與連字號，最多 63 個字元，開頭與結尾不能是連字號。

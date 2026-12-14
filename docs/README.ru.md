@@ -97,6 +97,32 @@ await app.RunAsync();
 
 `UseTailnet` также регистрирует узел как singleton-сервис, а приложение запускает узел, не дожидаясь входа. Как и при любой конечной точке, заданной в коде, URL из `ASPNETCORE_URLS`, `--urls` и `launchSettings.json` при этом не используются. Чтобы слушать и в других местах, добавьте конечные точки через `ConfigureKestrel`, например `kestrel.ListenLocalhost(5000)`; у запросов, пришедших на них, нет удостоверения tailnet, и `WhoIsAsync` возвращает `null`. Конечная точка tailnet обслуживает обычный HTTP: трафик tailnet и так шифруется WireGuard.
 
+WebSocket и SignalR работают как обычно. В хабе `Context.GetHttpContext()!.Connection.RemoteIpAddress` — адрес вызывающего в tailnet. Страница, загруженная по `https://`, не может открыть конечную точку `ws://`. Клиент .NET, который обращается к приложению через собственный узел `server`, передаёт обработчик этого узла:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## Что нужно знать
 
 - **Имя хоста** обязательно: латинские буквы, цифры и дефисы, не более 63 символов, без дефиса

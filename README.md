@@ -98,6 +98,35 @@ with `ConfigureKestrel`, such as `kestrel.ListenLocalhost(5000)`; requests on th
 tailnet identity, and `WhoIsAsync` returns `null`. The tailnet endpoint serves plain HTTP:
 WireGuard already encrypts tailnet traffic.
 
+WebSockets and SignalR work as usual. In a hub,
+`Context.GetHttpContext()!.Connection.RemoteIpAddress` is the caller's tailnet address. A page
+served over `https://` cannot open the `ws://` endpoint. A .NET client that reaches the app
+through its own node `server` passes the node's handler:
+
+```csharp
+using Microsoft.AspNetCore.SignalR.Client;
+
+using System.Net.WebSockets;
+
+using HttpMessageInvoker invoker = new(server.CreateHttpHandler());
+
+using ClientWebSocket webSocket = new();
+await webSocket.ConnectAsync(new Uri("ws://myapp/ws"), invoker, CancellationToken.None);
+
+HubConnection hub = new HubConnectionBuilder()
+    .WithUrl("http://myapp/chat", options =>
+    {
+        options.HttpMessageHandlerFactory = _ => server.CreateHttpHandler();
+        options.WebSocketFactory = async (context, cancellationToken) =>
+        {
+            ClientWebSocket socket = new();
+            await socket.ConnectAsync(context.Uri, invoker, cancellationToken);
+            return socket;
+        };
+    })
+    .Build();
+```
+
 ## Things to know
 
 - **Hostname** is required: letters, digits and hyphens, at most 63 characters, not starting
