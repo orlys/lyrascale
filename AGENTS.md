@@ -26,7 +26,8 @@ Windows 上編不起來（tailscale/tailscale#7649）。
 | `tests/Lyrascale.IntegrationTests.Host/` | 整合測試啟動的執行檔；刻意不加資訊清單，代表使用者的預設設定 |
 | `assets/icon.png` | 套件與 README 的圖示（Noun Project 的「lyra」，CC BY 3.0，出處見 `docs/THIRD_PARTY_NOTICES.md`） |
 | `docs/` | README 的譯本（`README.<語言>.md`）、`SECURITY.md`、`THIRD_PARTY_NOTICES.md`（打包時放在套件根目錄）。`README.md`、`LICENSE.md`、`AGENTS.md` 留在根目錄：GitHub 首頁與授權偵測、代理程式都從根目錄讀 |
-| `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 dump（WER 與 createdump）與 blame 的測試順序 |
+| `.github/workflows/ci.yml` | main、送往 main 的 PR 或手動觸發時，四個平台的建置、測試與打包；推送 `v*` 標記（或在標記上手動觸發並勾選 `publish`）時另外發佈到 nuget.org。Windows 上的測試處理序崩潰時，上傳 dump（WER 與 createdump）與 blame 的測試順序 |
+| `.github/workflows/tailscale-update.yml` | 每天查 Tailscale 的 changelog，有較新的用戶端版本就自動升級並發佈（見「發佈」） |
 | `.gitlab-ci.yml` | 推送到自架的 GitLab 時（分支、main 與標記都會跑），在自己的 runner 上測試四個平台 |
 
 ## 指令
@@ -68,13 +69,23 @@ Linux 的產品版改用 `sh src/Lyrascale.Native/build-linux.sh <rid>`（需要
 nuget.org 的政策是 owner `orlys`、repository `lyrascale`、workflow file `ci.yml`。政策的 scope 與套件 glob
 決定能不能發佈還不存在的套件：`Lyrascale.AspNetCore` 第一次發佈前，確認政策允許發佈新套件、glob 涵蓋它。
 存放庫是公開的。政策綁定 GitHub 存放庫的 ID，存放庫刪除重建後要在 nuget.org 重建政策。
-發佈無法撤回，推送標記前先問使用者。main 與手動觸發只產出 `.nupkg` 成品（保留 7 天）；
-手動觸發勾選 `unlist` 時不建置，只下架舊版本（見下）。
+發佈無法撤回，推送標記前先問使用者（例外是下面的自動升級）。main 與手動觸發只產出 `.nupkg` 成品（保留 7 天）；
+在 `v*` 標記上手動觸發並勾選 `publish` 時，與推送標記一樣會發佈；勾選 `unlist` 時不建置，只下架舊版本（見下）。
 
 套件版本是 tailscale 的版本加第四碼：`src/Packaging.props` 從 `src/Lyrascale.Native/go.mod` 讀 `tailscale.com`
 的版本，第四碼寫在 `<Version>`（`$(TailscaleVersion).1`）。每個 tailscale 版本的第一版是 `.1`，
 同一個 tailscale 版本再發佈時遞增成 `.2`、`.3`，升級 tailscale 時改回 `.1`。只有已 unlist 的 1.104.7
 沒有第四碼；`PackageVersionTests` 擋下沒有第四碼的版本號。版本號因此不反映 C# API 的破壞性變更。
+
+tailscale 出新版時自動發佈（使用者 2026-12-16 決定）：`tailscale-update.yml` 每天 03:17 UTC 讀
+`https://tailscale.com/changelog/index.xml`，標題為 `Tailscale v<版本>` 的用戶端版本比 `go.mod` 的 `tailscale.com` 新、
+Go module proxy 也已經有它時，升級 `tailscale.com`、第四碼改回 `.1`、提交並推送標記 `v<版本>.1`。`GITHUB_TOKEN`
+推送的標記不會觸發 workflow，所以它在標記上以 `workflow_dispatch` 啟動 `ci.yml` 並勾選 `publish`，等這次執行成功
+才把提交推上 main。測試失敗時 main 不動、標記留著，之後每天的執行都因標記已存在而失敗，直到有人處理：修好後把提交
+推上 main、刪掉遠端的舊標記，再照一般流程推送同名標記。把關的只有測試，測試涵蓋不到的檢查（例如原生 ABI 一節
+`gro.RXChecksumOffload` 的 IPv6 分段問題）不會自動重查。機器人的提交只在 GitHub，本機要先 pull，自架 GitLab
+也要另外推。手動觸發勾選 `dry_run` 只做到提交，不推送任何東西。公開存放庫 60 天沒有活動時 GitHub 會停用排程，
+要到 Actions 頁面重新啟用。
 
 nuget.org 上只留最新的版本：發佈成功後，`ci.yml` 的 `unlist` 工作把兩個套件比它舊的版本全部 unlist，
 不分 tailscale 版本（例如發佈 1.106.4.1 時 unlist 1.104.7.1）。比它新的版本不動，所以補發舊版不會下架新版。
@@ -130,7 +141,7 @@ Live 測試只建立一個 ephemeral 節點，只做 Up、取 IP、取狀態、W
   - 日誌上傳預設關閉（rules 085）：`UploadLogs` 為 `false` 時，`ensureStarted` 在 `Start` 前呼叫
     `envknob.SetNoLogsNoSupport()`。tsnet 沒有逐節點的開關，這個設定對整個處理序生效，關了就開不回來。
   - 節點狀態：`state.go` 把 tsnet 的 `ipn.State` 逐一對應到 `TailscaleNodeState`（rules 068），數值只能在尾端新增；
-    不認得的狀態直接失敗。升級 tailscale.com 時要重查 `ipn.State` 有沒有新成員。
+    不認得的狀態直接失敗；tailscale.com 新增狀態時 `TestNodeStateCoversEveryIpnState` 會失敗。
   - Windows 上的執行檔沒有 Windows 10 的資訊清單時，`wingoes` 會 panic；由 `winversion_windows.go`
     先攔下。升級 tailscale.com 時要重查 `wingoes` 的呼叫點，`HostProcessTests` 要通過。
   - Windows 上 .NET 預設替執行檔開啟 CET（陰影堆疊），Go 不支援，每次啟動約有 3% 機率以

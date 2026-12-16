@@ -1,0 +1,97 @@
+# Checks the Tailscale changelog every day and releases the package for a newer Tailscale version: upgrades tailscale.com,
+# resets the fourth number of the package version to .1, tags the commit, and has ci.yml test and publish the tag. main
+# moves to the commit only after that ci.yml run succeeds, so a version that breaks the build or the tests leaves main as
+# it was; this workflow then fails, which notifies the owner of the schedule. Publishing cannot be undone.
+name: tailscale-update
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Prepare the upgrade commit without tagging, publishing, or pushing anything
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailscale-update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    # ci.yml takes about 20 minutes
+    timeout-minutes: 120
+    permissions:
+      # Push the tag and main
+      contents: write
+      # Start ci.yml
+      actions: write
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Find a newer Tailscale version
+        id: find
+        run: |
+          # The working tree has CRLF line endings (.gitattributes)
+          current=$(tr -d '\r' < src/Lyrascale.Native/go.mod | sed -n 's/^\ttailscale\.com v//p')
+          # Client releases are titled "Tailscale v1.106.6"; other products have their own titles
+          latest=$(curl -fsSL https://tailscale.com/changelog/index.xml |
+            sed -n 's|.*<title>Tailscale v\([0-9]*\.[0-9]*\.[0-9]*\)</title>.*|\1|p' | sort -V | tail -n 1)
+          if [ -z "$current" ] || [ -z "$latest" ]; then
+            echo "::error::Could not read the versions: go.mod has '$current', the changelog '$latest'"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "tailscale.com v$current is the latest"
+            exit 0
+          fi
+          # The changelog can list a version before the Go module proxy has it; the next run tries again
+          if ! curl -fsS -o /dev/null "https://proxy.golang.org/tailscale.com/@v/v$latest.info"; then
+            echo "::notice::Tailscale v$latest is not on the Go module proxy yet"
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$latest.1" > /dev/null; then
+            echo "::error::v$latest.1 exists, but main still has tailscale.com v$current: an earlier run did not finish. Check its ci.yml run, then push the tag's commit to main or delete the tag."
+            exit 1
+          fi
+          echo "Upgrading tailscale.com v$current to v$latest"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+      # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: steps.find.outputs.version
+        with:
+          go-version-file: src/Lyrascale.Native/go.mod
+          cache-dependency-path: src/Lyrascale.Native/go.sum
+      - name: Upgrade tailscale.com
+        if: steps.find.outputs.version
+        env:
+          VERSION: ${{ steps.find.outputs.version }}
+        run: |
+          (cd src/Lyrascale.Native && go get "tailscale.com@v$VERSION" && go mod tidy)
+          # Each tailscale version starts at .1
+          sed -i 's|<Version>$(TailscaleVersion)\.[0-9]*</Version>|<Version>$(TailscaleVersion).1</Version>|' src/Packaging.props
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "版本 $VERSION.1：升級 tailscale.com 到 v$VERSION"
+          git show --stat
+      - name: Publish the tag through ci.yml, then move main
+        if: steps.find.outputs.version && !inputs.dry_run
+        env:
+          TAG: v${{ steps.find.outputs.version }}.1
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+          # A tag pushed with GITHUB_TOKEN starts no workflow, but a dispatch does; publish has ci.yml publish the tag
+          run=$(gh workflow run ci.yml --ref "$TAG" -f publish=true | grep -o 'actions/runs/[0-9]*' | cut -d / -f 3)
+          if [ -z "$run" ]; then
+            echo "::error::gh did not report the ci.yml run for $TAG"
+            exit 1
+          fi
+          echo "ci.yml run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          gh run watch "$run" --exit-status --interval 60 > /dev/null
+          git push origin HEAD:main

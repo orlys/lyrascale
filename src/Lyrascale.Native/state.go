@@ -21,7 +21,7 @@ const (
 
 // nodeState maps tsnet's backend state to TailscaleNodeState. A state that
 // tailscale adds later fails here instead of reaching C# as an undefined enum
-// value, so recheck this list when upgrading tailscale.com.
+// value, and TestNodeStateCoversEveryIpnState fails when tailscale.com adds one.
 func nodeState(backend string) (int64, error) {
 	switch backend {
 	case ipn.NoState.String():
