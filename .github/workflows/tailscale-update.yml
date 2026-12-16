@@ -93,5 +93,10 @@ jobs:
             exit 1
           fi
           echo "ci.yml run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+          # The API answers 404 for a few seconds after the dispatch returns the run's ID
+          for attempt in $(seq 12); do
+            gh run view "$run" > /dev/null 2>&1 && break
+            sleep 5
+          done
           gh run watch "$run" --exit-status --interval 60 > /dev/null
           git push origin HEAD:main
