@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/dblohm7/wingoes v0.0.0-20260526185140-fb298caac7ca
-	tailscale.com v1.106.6
+	tailscale.com v1.106.7
 )
 
 require (
